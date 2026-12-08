@@ -1,0 +1,91 @@
+body {
+    height: 100vh;
+    background-color: #f1f1f1;
+}
+
+.top-menu {
+    width: 100%;
+    height: 60px;
+    background-color: rgb(22, 81, 100);
+    display: flex;
+    justify-content: flex-end;
+    padding-right: 150px;
+}
+
+#main-apple-pay-checkout {
+    margin: 10px;
+    cursor: pointer;
+}
+
+.top-menu button {
+    margin: 10px;
+}
+
+#item-counter {
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-right: 70px;
+}
+
+#storeItemsContainer {
+    display: flex;
+    justify-content: space-around;
+    flex-flow: wrap;
+    width: 1300px;
+    margin: 50px auto;
+    border-radius: 4px;
+}
+
+.store-item {
+    width: 350px;
+    height: 440px;
+    display: block;
+    position: relative;
+    margin-bottom: 70px;
+}
+
+.store-item img {
+    height: 250px;
+    width: 100%;
+    object-fit: cover;
+    border-top-right-radius: 4px;
+    border-top-left-radius: 4px;
+}
+
+.store-item h3 {
+    padding-top: 10px;
+    padding-left: 10px;
+}
+
+.store-item p {
+    margin-bottom: 10px;
+    padding-left: 10px;
+}
+
+.store-item .content-container {
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 31px 32px 0 #daebff;
+    padding: 15px 15px 5px 15px;
+    background-color: #ffffff;
+}
+
+.store-item div {
+    padding: 10px;
+}
+
+.apple-pay-button {
+    margin: auto;
+}
+
+.actions-container {
+    display: flex;
+}
+
+.add-to-basket-button {
+    height: 40px;
+    margin: auto;
+    border-radius: 4px;
+}
