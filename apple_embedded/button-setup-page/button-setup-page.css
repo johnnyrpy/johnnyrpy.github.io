@@ -1,0 +1,77 @@
+body {
+    background-color: #f1f1f1;
+}
+
+.main-options-container {
+    display: flex;
+    justify-content: space-between;
+    flex-flow: wrap;
+    width: 800px;
+    padding: 20px 20px 40px 20px;
+    margin: 60px auto;
+    box-shadow: 0 31px 32px 0 #daebff;
+    border: none;
+}
+
+select {
+    margin-top: 5px;
+    -webkit-appearance:none;
+}
+
+input[type='range'] {
+    -webkit-appearance: none;
+    width: 220px;
+    border: none;
+    padding-left: 0;
+}
+
+input[type=range]::-webkit-slider-runnable-track {
+    width: 300px;
+    height: 5px;
+    background: #ddd;
+    border: none;
+    border-radius: 3px;
+}
+
+input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    border: 1px solid #dddddd;
+    height: 16px;
+    width: 16px;
+    border-radius: 50%;
+    background: #3892f9;
+    margin-top: -6px;
+}
+
+input[type=range]:focus {
+    box-shadow: none;
+}
+
+input[type=range]:focus::-webkit-slider-runnable-track {
+    background: #ccc;
+}
+
+.full-width-container {
+    width: 100%;
+    background-color: rgb(241, 241, 241);
+    padding: 20px;
+}
+
+#apple-pay-button-container {
+    margin: auto;
+    width: fit-content;
+}
+
+.button-styling-container {
+    width: 60%;
+    display: flex;
+    flex-flow: wrap;
+}
+
+.form-group {
+    margin: auto;
+}
+
+h4 {
+    text-align: center;
+}

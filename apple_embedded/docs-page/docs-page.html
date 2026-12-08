@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ApplePay Embedded SDK - Documentation</title>
+
+    <!--    <link rel="stylesheet" media="screen" href="https://fontlibrary.org/face/rawline" type="text/css"/>-->
+    <link href="https://fonts.googleapis.com/css?family=Open+Sans&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="docs-page.css">
+
+    <script src="docs-page.js"></script>
+</head>
+<body>
+
+<div class="main-container">
+    <div class="navigation-helper">
+        <ul>
+            <li><a href="#intro">> Introduction</a></li>
+            <li><a href="#basic-setup">> Basic setup</a></li>
+            <li><a href="#setup-library">> Setup library</a></li>
+            <li><a href="#create-button">> Creating a button</a></li>
+            <li><a href="#advanced-setup">> Advanced setup</a></li>
+            <li><a href="#multiple-buttons">> Handle multiple buttons</a></li>
+            <li><a href="#extra-fields">> Add extra fields</a></li>
+            <li><a href="#interact-events">> Dealing with 'Interact' events</a></li>
+        </ul>
+    </div>
+
+    <div class="content-container">
+        <div class="section-1">
+            <div class="section-title"><a id="intro">Introduction</a></div>
+            <div class="section-content">
+                The following is a guide to using the Reepay ApplePay SDK.
+            </div>
+        </div>
+
+        <div class="section-2">
+            <div class="section-title"><a id="basic-setup">Basic setup</a></div>
+            <div class="section-subtitle"><a id="setup-library">Setup library</a></div>
+            <div class="section-content">
+                The first step in using the library is to include it in your project.
+
+                <pre class="code-example">&ltscript src="https://checkout.reepay.com/reepay_applepay.js"&gt&lt/script&gt</pre>
+
+                Once loaded, the library can be used through the <code>ReepayApplePay</code> object which should now exist in the global scope.
+                <br>
+                The next step is to subscribe to the <code>eventObserver</code>. Doing so allows you to keep track of the changes of your Apple Pay buttons.
+
+                <pre class="code-example">
+const eventCode = ReepayApplePay.EVENT_CODE;
+ReepayApplePay.eventObserver.subscribe(function(reepayEvent) {
+    switch(reepayEvent) {
+        case eventCode.Available:
+            // Your code here
+        break;
+        case eventCode.Token:
+            // Here you want to handle the payment token
+            // Once done, call the completePayment method of your button with true/false
+            // depending on whether the transaction should succeed or fail
+            applePayButtonRef.completePayment(&ltisTransactionSuccessful&gt);
+        break;
+        ...
+    }
+});
+                </pre>
+                Each event will have the format of:
+
+                <pre>
+{
+    id: string; // id of the apple pay button that emitted the event
+    type: EVENT_TYPE; // one of the predefined event types
+    // one of the predefined event codes
+    message: EVENT_CODE; // used for error reporting and for notifying payment completion
+    error: Error; // default error object
+    data: object; // extra data relevant to the event
+}
+                </pre>
+
+                The EVENT_TYPE and EVENT_CODE enums are as follows:
+
+                <pre>
+enum EVENT_TYPE {
+    Success, // payment successfully completed
+    Error, // initialization or payment errors
+    Cancel, // user canceled the transaction
+    Available, // apple pay is available
+    Token, // payment token succesfully retrieved
+    Interact // request to take an action or the response to one
+}
+
+enum EVENT_CODE {
+    os_upgrade_required,
+    browser_not_supported,
+    device_not_supported,
+    not_available,
+    payment_error_occurred,
+    unexpected_error,
+    invalid_amount,
+    interaction_request,
+    interaction_completed,
+    interaction_failed,
+    canceled,
+    completed,
+    token_retrieved
+}
+                </pre>
+            </div>
+
+            <div class="section-subtitle"><a id="create-button">Creating a button</a></div>
+            <div class="section-content">
+                The next step is creating a simple apple pay button. To do so first you must create a builder object and then use that builder to create your button.
+
+                <pre>
+const builder = new ReepayApplePay.ApplePayBuilder(&ltpubKey&gt, &ltshopName&gt);
+builder.setTransactionAmount(1)
+       .setButtonHeight(buttonStyles.height)
+       .setButtonWidth(buttonStyles.width)
+       .setButtonStyle(buttonStyles.style)
+       .setButtonType(buttonStyles.type)
+       .setButtonLanguage(buttonStyles.language);
+
+const applePayButtonRef = builder.createApplePayButton(&ltbuttonContainerId&gt);
+                </pre>
+
+                * Setting builder properties is optional but recommended. Skipping this step will result in the creation of a default apple pay button with the amount of 0.
+                <br>
+                ** When setting the button visual properties feel free to use the <a href="../button-setup-page/button-setup-page.html" target="_blank">setup</a> page to easily get a buttonStyles object configured for your needs.
+
+            </div>
+        </div>
+
+        <div class="section-3">
+            <div class="section-title"><a id="advanced-setup">Advanced setup</a></div>
+
+            <div class="section-subtitle"><a id="multiple-buttons">Handle multiple buttons</a></div>
+            <div class="section-content">
+                To display multiple buttons on the same page you can reuse the same builder object and simply call <code>createApplePayButton(&ltbuttonContainerId&gt)</code> as many times as you require.
+
+                <pre>
+const builder = new ReepayApplePay.ApplePayBuilder(&ltpubKey&gt, &ltshopName&gt);
+builder.setTransactionAmount(10);
+const applePayButtonRef = builder.createApplePayButton(&ltbuttonContainerId&gt);
+const applePayButtonRef2 = builder.createApplePayButton(&ltbuttonContainerId2&gt);
+builder.setTransactionAmount(20);
+const applePayButtonRef3 = builder.createApplePayButton(&ltbuttonContainerId3&gt);
+                </pre>
+
+                * Changing the builder settings will not affect the previous buttons.
+                <br>
+                ** Using an <code>buttonContainerId</code> that has been used before will result in the button created under it to be reinitialized with the current builder settings.
+            </div>
+
+            <div class="section-subtitle"><a id="extra-fields">Add extra fields</a></div>
+            <div class="section-content">
+                The customization fields the builder allows are as follows:
+
+                <pre>
+setCountryCode(countryCode: string)
+setCurrencyCode(currencyCode: string)
+addSupportedNetwork(supportedNetwork: SUPPORTED_NETWORK)
+clearSupportedNetworks()
+setTransactionAmount(transactionAmount: string)
+addShippingMethod(shippingMethod: ShippingMethod)
+clearShippingMethods()
+setShippingType(shippingType: SHIPPING_TYPE)
+addRequiredBillingContactField(requiredBillingContactField: CONTACT_FIELD)
+clearRequiredBillingContactFields()
+addRequiredShippingContactField(requiredShippingContactFields: CONTACT_FIELD)
+addLineItem(lineItem: LineItem)
+clearLineItems()
+setButtonStyle(style: string)
+setButtonType(type: string)
+setButtonLanguage(language: string)
+setButtonWidth(width: string)
+setButtonHeight(height: string)
+listenForPaymentMethodChanges(activate: boolean)
+listenForShippingMethodChanges(activate: boolean)
+listenForShippingContactChanges(activate: boolean)
+                </pre>
+
+                The models for the objects required as parameters in the functions above are as follows:
+
+                <pre>
+enum SUPPORTED_NETWORK {
+    VISA = 'visa',
+    MC = 'mastercard',
+    AMEX = 'amex',
+    DISCOVER = 'discover'
+}
+
+enum CONTACT_FIELD {
+    email = 'email',
+    name = 'name',
+    phone = 'phone',
+    postal_address = 'postalAddress',
+    phonetic_name = 'phoneticName'
+}
+
+enum SHIPPING_TYPE {
+    shipping = 'shipping',
+    delivery = 'delivery',
+    storePickup = 'storePickup',
+    servicePickup = 'servicePickup'
+}
+
+class LineItem {
+    constructor(label: string, amount: string) {}
+}
+
+class ShippingMethod {
+    constructor(label: string, amount: string, detail: string, identifier: string) {}
+}
+                </pre>
+            </div>
+
+
+
+            <div class="section-subtitle"><a id="interact-events">Dealing with 'Interact' events</a></div>
+            <div class="section-content">
+                'Interact' type events happen when the user changes the payment method, shipping method or shipping contact details before paying.
+                In order to start receiving any of these events you must configure you builder by calling one or more of the following with <code>activate = true</code>:
+
+                <pre>
+listenForPaymentMethodChanges(activate: boolean)
+listenForShippingMethodChanges(activate: boolean)
+listenForShippingContactChanges(activate: boolean)
+                </pre>
+
+                Following that whenever the appropriate interaction happens, an 'Interact' event will be emitted which will contain the change and a response builder under the data property of the event.
+                When listening to these events a response is mandatory for the transaction to successfully complete.
+                <br>
+                If you do not want to update data in response to an event, you must pass once again the original values.
+
+                <pre>
+if (data.responseBuilder.builderType === 'ShippingContactSelected') {
+    resBuilder.addNewShippingMethod({
+        "label": "Fresh New Shipping",
+        "amount": "0.10",
+        "detail": "Arrives in 5-7 minutes",
+        "identifier": "freshShipping"
+    });
+    resBuilder.sendResponse();
+}
+                </pre>
+
+                All response builders will contain the following methods
+
+                <pre>
+addNewLineItems(lineItem: LineItem)
+setNewTotal(newTotal: Total)
+setNewTotalAmount(amount: string)
+sendResponse()
+                </pre>
+
+                On top of that the <code>ShippingContactSelectedResponseBuilder</code> will also contain:
+
+                <pre>
+addNewShippingMethod(shippingMethod: ShippingMethod)
+addNewError(code: string, contactField: string, message: string)
+                </pre>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+</body>
+</html>
