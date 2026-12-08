@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Reepay Sandbox - Apple pay demo</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
+    <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js" integrity="sha384-KJ3o2DKtIkvYIK3UENzmM7KCkRr/rE9/Qpg6aAZGJwFDMVNA/GpGFF93hXpG5KkN" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js" integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q" crossorigin="anonymous"></script>
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js" integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous"></script>
+    <script src="https://checkout.reepay.com/reepay_applepay.js"></script>
+    <link rel="stylesheet" href="button-setup-page.css">
+</head>
+<body>
+<div style="display: flex">
+    <div class="main-options-container card">
+        <div class="button-styling-container">
+            <div class="form-group">
+                <label for="buttonStyle">
+                    Button Style
+                    <select class="form-control" id="buttonStyle" onchange="updateButtonStyle('style', this.value)">
+                        <option value="black">Black (default)</option>
+                        <option value="white-outline">White with outline</option>
+                        <option value="white">White</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label for="buttonType">
+                    Button Type
+                    <select class="form-control" id="buttonType" onchange="updateButtonStyle('type', this.value)">
+                        <option value="plain">Plain (default)</option>
+                        <option value="book">Book</option>
+                        <option value="buy">Buy</option>
+                        <option value="check-out">Check out</option>
+                        <option value="donate">Donate</option>
+                        <option value="set-up">Set up</option>
+                        <option value="subscribe">Subscribe</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label for="buttonStyle">
+                    Language
+                    <select class="form-control" id="language" onchange="updateButtonStyle('language', this.value)">
+                        <option value="en">English (US)</option>
+                        <option value="da">Danish</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label for="widthRange">
+                    Width: <span id="widthRangeDisplay">150</span>px
+                    <input id="widthRange" class="form-control" type="range" min="0" max="300" value="150"
+                           oninput="updateRangeDisplay('widthRangeDisplay', this.value)"/>
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label for="heightRange">
+                    Height: <span id="heightRangeDisplay">30</span>px
+                    <input id="heightRange" class="form-control" type="range" min="0" max="64" value="30"
+                           oninput="updateRangeDisplay('heightRangeDisplay', this.value)"/>
+                </label>
+            </div>
+            <div class="full-width-container">
+                <div id="apple-pay-button-container"></div>
+            </div>
+        </div>
+
+        <div style="width: 35%">
+            <div>
+                <h4>Current button styling</h4>
+                <pre id="button-styles-code"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="button-setup-page.js"></script>
+
+</body>
+</html>
+
