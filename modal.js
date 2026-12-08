@@ -9,6 +9,7 @@ var sessionId;
 var sessionType;
 
 var isWrongSessionType = false;
+var reepayReady;
 
 window.onload = async function () {
   await init();
@@ -34,12 +35,10 @@ function init() {
     reepayScriptUrl = "https://staging-checkout.reepay.com/checkout.js";
     // reepayScriptUrl =
     //   "https://68vxnp9s-8080.uks1.devtunnels.ms/dist_staging/checkout.js";
-
-    console.log("🚀 ~ init ~ reepayScriptUrl:", reepayScriptUrl);
   }
+  console.log("🚀 ~ init ~ reepayScriptUrl:", reepayScriptUrl);
 
-  // Create promise that resolves when Reepay is loaded
-  return new Promise((resolve, reject) => {
+  reepayReady = new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = reepayScriptUrl;
     script.async = true;
@@ -54,6 +53,7 @@ function init() {
     };
     window.document.head.appendChild(script);
   });
+  return reepayReady;
 }
 
 function initSession() {
@@ -118,6 +118,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 async function initCheckout() {
+  await reepayReady;
   rp?.destroy();
 
   const domainName = window.location.hostname;
