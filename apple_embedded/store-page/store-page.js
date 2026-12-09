@@ -106,6 +106,13 @@ function initApplePay() {
                         completeSuccessfully = true;
                     }
 
+                    // A real shop POSTs this to its backend, which creates the charge with its private key.
+                    document.getElementById('charge-preview').textContent = JSON.stringify({
+                        source: event.data.token,
+                        shipping_address: toReepayAddress(event.data.shippingContact),
+                        billing_address: toReepayAddress(event.data.billingContact)
+                    }, null, 2);
+
                     applePayButtons.filter(function (button) {
                         return button._buttonId === event.id;
                     })[0].completePayment(completeSuccessfully);
@@ -164,6 +171,25 @@ function handleInteractionEvents(data, buttonIndex) {
     resBuilder.sendResponse();
 }
 
+function toReepayAddress(contact) {
+    if (!contact) {
+        return undefined;
+    }
+    var lines = contact.addressLines || [];
+    return {
+        first_name: contact.givenName,
+        last_name: contact.familyName,
+        address: lines[0],
+        address2: lines[1],
+        city: contact.locality,
+        postal_code: contact.postalCode,
+        state_or_province: contact.administrativeArea,
+        country: contact.countryCode && contact.countryCode.toUpperCase(),
+        email: contact.emailAddress,
+        phone: contact.phoneNumber
+    };
+}
+
 function createStoreItems() {
     builder.setButtonHeight('40px');
     setupExtraData(builder);
@@ -187,14 +213,14 @@ function setupExtraData(builder) {
     var shippingType = ReepayApplePay.SHIPPING_TYPE;
     builder.addShippingMethod(shippingMethods.freeShipping)
         .addShippingMethod(shippingMethods.expressShipping)
-        .setShippingType(shippingType.shipping)
-        .addRequiredBillingContactField(contactField.postal_address)
-        .addRequiredBillingContactField(contactField.name)
-        .addRequiredBillingContactField(contactField.phonetic_name)
-        .addRequiredShippingContactField(contactField.postal_address)
-        .addRequiredShippingContactField(contactField.name)
-        .addRequiredShippingContactField(contactField.phone)
-        .addRequiredShippingContactField(contactField.email)
+        .setShippingType(shippingType.SHIPPING)
+        .addRequiredBillingContactField(contactField.POSTAL_ADDRESS)
+        .addRequiredBillingContactField(contactField.NAME)
+        .addRequiredBillingContactField(contactField.PHONETIC_NAME)
+        .addRequiredShippingContactField(contactField.POSTAL_ADDRESS)
+        .addRequiredShippingContactField(contactField.NAME)
+        .addRequiredShippingContactField(contactField.PHONE)
+        .addRequiredShippingContactField(contactField.EMAIL)
         .addLineItem(lineItems.salesTax)
         .addLineItem(lineItems.shipping)
         .listenForPaymentMethodChanges(true)
