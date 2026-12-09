@@ -109,6 +109,7 @@ function initApplePay() {
                     // A real shop POSTs this to its backend, which creates the charge with its private key.
                     document.getElementById('charge-preview').textContent = JSON.stringify({
                         source: event.data.token,
+                        customer: toReepayCustomer(event.data.billingContact, event.data.shippingContact),
                         shipping_address: toReepayAddress(event.data.shippingContact),
                         billing_address: toReepayAddress(event.data.billingContact)
                     }, null, 2);
@@ -169,6 +170,19 @@ function handleInteractionEvents(data, buttonIndex) {
     }
 
     resBuilder.sendResponse();
+}
+
+// The merchant decides: send customer_handle for a customer they already have, or this object to create a new one.
+function toReepayCustomer(billing, shipping) {
+    billing = billing || {};
+    shipping = shipping || {};
+    return {
+        generate_handle: true,
+        first_name: billing.givenName,
+        last_name: billing.familyName,
+        email: shipping.emailAddress,
+        phone: shipping.phoneNumber
+    };
 }
 
 function toReepayAddress(contact) {
