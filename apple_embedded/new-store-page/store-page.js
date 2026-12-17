@@ -89,6 +89,14 @@ var shippingMethods = {
         "identifier": "sameDay"
     }
 };
+var shippingMethodList = [shippingMethods.freeShipping, shippingMethods.expressShipping, shippingMethods.parcelLocker, shippingMethods.sameDay];
+var MAX_CONFIRM_DELAY_S = 20;
+var COUPON_DISCOUNT = 0.10;
+var scenarioLabels = {
+    3: 'Test: method list sent again',
+    6: 'Test: list cut to one method',
+    7: 'Test: rows sent again'
+};
 var FRESH_SHIPPING_ID = 'freshShipping';
 var selectedShipping = {};
 var lastCustomer = null;
@@ -132,6 +140,51 @@ function getSessionId(item) {
     }
     setSessionMessage('Using ' + id + ' for "' + item.title + '" (' + toAmount(item.price) + ' DKK).', 'info');
     return Promise.resolve(id);
+}
+
+function confirmDelaySeconds() {
+    var seconds = parseFloat(document.getElementById('confirm-delay').value);
+    return isNaN(seconds) ? 0 : Math.min(MAX_CONFIRM_DELAY_S, Math.max(0, seconds));
+}
+
+function pickedShipping(buttonIndex) {
+    return selectedShipping[buttonIndex] || shippingMethods.freeShipping;
+}
+
+function orderRows(buttonIndex) {
+    if (buttonIndex !== 7) {
+        return [lineItems.salesTax, lineItems.shipping];
+    }
+    return [lineItems.salesTax, {label: 'Shipping', amount: pickedShipping(buttonIndex).amount}];
+}
+
+function addOrderRows(resBuilder, buttonIndex) {
+    orderRows(buttonIndex).forEach(function (row) {
+        resBuilder.addNewLineItems(row);
+    });
+}
+
+function handleCouponCode(resBuilder, code, buttonIndex, item) {
+    code = (code || '').trim().toUpperCase();
+    var reason;
+    var extraLines = [];
+    if (code === 'EXPIRED') {
+        resBuilder.addNewError(ReepayApplePay.ERROR_CODE.COUPON_CODE_EXPIRED, undefined, 'This coupon has expired');
+        reason = 'Coupon EXPIRED answered with coupon_code_expired.';
+    } else if (code === '' || code === 'DEMO10') {
+        addOrderRows(resBuilder, buttonIndex);
+        var discount = code === 'DEMO10' ? COUPON_DISCOUNT : 0;
+        if (discount) {
+            resBuilder.addNewLineItems({label: 'Discount DEMO10', amount: '-' + toAmount(discount)});
+            extraLines.push({ordertext: 'Coupon DEMO10', amount: -toMinor(discount), quantity: 1});
+        }
+        resBuilder.setNewTotalAmount(toAmount(parseFloat(item.price) + parseFloat(pickedShipping(buttonIndex).amount) - discount));
+        reason = code ? 'Coupon DEMO10 accepted.' : 'Coupon removed.';
+    } else {
+        resBuilder.addNewError(ReepayApplePay.ERROR_CODE.COUPON_CODE_INVALID, undefined, 'Unknown coupon "' + code + '". Try DEMO10.');
+        reason = 'Coupon "' + code + '" answered with coupon_code_invalid.';
+    }
+    return {reason: reason + ' The shop\'s server would send this order. The session\'s total wins until the server really changes it, so the sheet total stays the session\'s. Nothing is sent from this page.', extraLines: extraLines};
 }
 
 function toMinor(amount) {
@@ -332,7 +385,13 @@ function handleAuthorized(data, buttonIndex) {
     }, null, 2);
 
     if (buttonIndex >= 0 && buttonIndex < 3) {
-        data.confirm();
+        var delay = confirmDelaySeconds();
+        appendLog('Page / confirm in ' + delay + ' s');
+        if (delay > 0) {
+            setTimeout(data.confirm, delay * 1000);
+        } else {
+            data.confirm();
+        }
     } else {
         data.reject();
     }
@@ -345,6 +404,12 @@ function handleInteractionEvents(data, buttonIndex) {
         var picked = findShippingMethod(data.interactionData.identifier, buttonIndex);
         selectedShipping[buttonIndex] = picked;
         showSessionUpdate(item, picked, 'Shipping method picked: ' + picked.label + '. The shop\'s server would send this before the page answers (reepay-checkout PR 928, not merged). Nothing is sent from this page.');
+    }
+    if (resBuilder.builderType === 'CouponCodeChanged') {
+        var coupon = handleCouponCode(resBuilder, data.interactionData, buttonIndex, item);
+        showSessionUpdate(item, pickedShipping(buttonIndex), coupon.reason, coupon.extraLines);
+        resBuilder.sendResponse();
+        return;
     }
     if (resBuilder.builderType === 'ShippingContactSelected') {
         var price = buttonIndex >= 0 ? parseFloat(item.price) : 0;
@@ -364,6 +429,16 @@ function handleInteractionEvents(data, buttonIndex) {
                 resBuilder.setNewTotalAmount(toAmount(price + 0.1));
                 selectedShipping[buttonIndex] = freshShipping(buttonIndex);
                 break;
+            case 3:
+                shippingMethodList.forEach(function (method) {
+                    resBuilder.addNewShippingMethod(method);
+                });
+                selectedShipping[buttonIndex] = shippingMethodList[0];
+                break;
+            case 6:
+                resBuilder.addNewShippingMethod(shippingMethodList[0]);
+                selectedShipping[buttonIndex] = shippingMethodList[0];
+                break;
         }
 
         if (showError) {
@@ -373,6 +448,9 @@ function handleInteractionEvents(data, buttonIndex) {
         showSessionUpdate(item, selectedShipping[buttonIndex] || shippingMethods.freeShipping, 'Address changed. The method that stays selected (the first of the new list if the answer carries one) is priced. Nothing is sent from this page.', extraLines);
     }
 
+    if (buttonIndex === 7) {
+        addOrderRows(resBuilder, buttonIndex);
+    }
     resBuilder.sendResponse();
 }
 
@@ -431,6 +509,7 @@ function newBuilder(item) {
         .addRequiredShippingContactField(contactField.EMAIL)
         .addLineItem(lineItems.salesTax)
         .addLineItem(lineItems.shipping)
+        .setSupportsCouponCode(true)
         .listenForPaymentMethodChanges(true)
         .listenForShippingMethodChanges(true)
         .listenForShippingContactChanges(true)
@@ -504,6 +583,12 @@ function createStoreItem(storeItemData, index) {
     }
     itemTransactionState.style.fontWeight = '500';
     itemPrice.appendChild(itemTransactionState);
+    if (scenarioLabels[index]) {
+        var scenario = document.createElement('span');
+        scenario.className = 'badge badge-warning ml-2';
+        scenario.textContent = scenarioLabels[index];
+        itemPrice.appendChild(scenario);
+    }
 
     itemContent.appendChild(itemTitle);
     itemContent.appendChild(itemDescription);
