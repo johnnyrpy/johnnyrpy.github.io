@@ -26,7 +26,7 @@
             <label for="session-id" class="font-weight-bold">Session id</label>
             <input id="session-id" class="form-control" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="cs_ followed by 32 hex characters">
             <div id="session-message" class="alert alert-warning mb-0">No session id yet. Create one with the command below and paste it here.</div>
-            <p class="mt-2 mb-0 small text-muted">One id is used by every button and is kept in memory only. A paid session cannot be paid again: create a new one for each paid test.</p>
+            <p class="mt-2 mb-0 small text-body">One id is used by every button and is kept in memory only. A paid session cannot be paid again: create a new one for each paid test.</p>
         </div>
     </div>
     <div class="card">
@@ -38,7 +38,7 @@ curl -s -X POST https://checkout-api.reepay.com/v1/session/charge \
   -u "$REEPAY_KEY:" \
   -H 'Content-Type: application/json' \
   -d '{"ttl":"PT15M","order":{"handle":"'"$HANDLE"'","currency":"DKK","customer":{"generate_handle":true},"order_lines":[{"ordertext":"Judgmental cat","amount":1200,"quantity":1}]}}'</pre>
-            <p class="mt-2 mb-0 small text-muted">The answer holds the id (<code>cs_...</code>). The sheet's shipping price is not in the session, so the session's total is what is charged.</p>
+            <p class="mt-2 mb-0 small text-body">The answer holds the id (<code>cs_...</code>). The sheet's shipping price is not in the session, so the session's total is what is charged.</p>
         </div>
     </div>
     <div class="card">
@@ -55,7 +55,7 @@ curl -s -X POST https://checkout-api.reepay.com/v1/session/charge \
     </div>
     <div class="card">
         <div class="card-body">
-            <h5 class="card-title">Event log <button type="button" id="copy-log" class="btn btn-sm btn-outline-secondary ml-2">Copy log</button> <span id="copy-status" class="small text-muted"></span></h5>
+            <h5 class="card-title">Event log <button type="button" id="copy-log" class="btn btn-sm btn-outline-secondary ml-2">Copy log</button> <span id="copy-status" class="small text-body"></span></h5>
             <pre id="event-log">No events yet.</pre>
         </div>
     </div>
