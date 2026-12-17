@@ -75,8 +75,32 @@ var shippingMethods = {
         "amount": "1.00",
         "detail": "Arrives in 2-3 days",
         "identifier": "expressShipping"
+    },
+    parcelLocker: {
+        "label": "Parcel Locker Pickup",
+        "amount": "0.50",
+        "detail": "Ready in 3-4 days",
+        "identifier": "parcelLocker"
+    },
+    sameDay: {
+        "label": "Same-day Delivery",
+        "amount": "4.00",
+        "detail": "Arrives today if ordered before 14:00",
+        "identifier": "sameDay"
     }
 };
+var FRESH_SHIPPING_ID = 'freshShipping';
+var selectedShipping = {};
+var lastCustomer = null;
+
+function freshShipping(buttonIndex) {
+    return {
+        "label": "Fresh New Shipping",
+        "amount": (buttonIndex === 2 || buttonIndex === 5) ? "0.10" : "0.00",
+        "detail": "Arrives in 5-7 minutes",
+        "identifier": FRESH_SHIPPING_ID
+    };
+}
 var lineItems = {
     salesTax: {
         "label": "Sales Tax",
@@ -96,6 +120,7 @@ function setSessionMessage(text, level) {
 
 // shortcut: one pasted session id for every button, call the shop's server here when it exists
 function getSessionId(item) {
+    appendLog('Page / session_requested for "' + item.title + '"');
     var id = document.getElementById('session-id').value.trim();
     if (!id) {
         setSessionMessage('The Session id field is empty. Create a session with the command below and paste its id above, then click again.', 'danger');
@@ -107,6 +132,86 @@ function getSessionId(item) {
     }
     setSessionMessage('Using ' + id + ' for "' + item.title + '" (' + toAmount(item.price) + ' DKK).', 'info');
     return Promise.resolve(id);
+}
+
+function toMinor(amount) {
+    return Math.round(parseFloat(amount) * 100);
+}
+
+function itemFor(buttonIndex) {
+    return buttonIndex >= 0 ? storeItems[buttonIndex] : {title: 'Basket', price: basketTotal()};
+}
+
+function findShippingMethod(identifier, buttonIndex) {
+    if (identifier === FRESH_SHIPPING_ID) {
+        return freshShipping(buttonIndex);
+    }
+    for (var key in shippingMethods) {
+        if (shippingMethods[key].identifier === identifier) {
+            return shippingMethods[key];
+        }
+    }
+    return shippingMethods.freeShipping;
+}
+
+function currentSessionId() {
+    var id = document.getElementById('session-id').value.trim();
+    return SESSION_ID_PATTERN.test(id) ? id : 'cs_...';
+}
+
+function shellQuote(text) {
+    return "'" + text.replace(/'/g, "'\\''") + "'";
+}
+
+function showSessionUpdate(item, method, reason, extraLines) {
+    var lines = [{ordertext: item.title, amount: toMinor(item.price), quantity: 1}];
+    (extraLines || []).forEach(function (line) {
+        lines.push(line);
+    });
+    lines.push({ordertext: method.label, amount: toMinor(method.amount), quantity: 1});
+    var body = {order_lines: lines};
+    document.getElementById('session-update-preview').textContent =
+        reason + '\n\n' +
+        'curl -s -X PUT https://checkout-api.reepay.com/v1/session/charge/' + currentSessionId() + ' \\\n' +
+        '  -u "$REEPAY_KEY:" -H \'Content-Type: application/json\' \\\n' +
+        '  -d ' + shellQuote(JSON.stringify(body));
+}
+
+function toCustomerUpdate(billing, shipping) {
+    var b = toReepayAddress(billing) || {};
+    var s = toReepayAddress(shipping) || {};
+    return {
+        first_name: b.first_name,
+        last_name: b.last_name,
+        email: s.email,
+        phone: s.phone,
+        address: b.address,
+        address2: b.address2,
+        city: b.city,
+        postal_code: b.postal_code,
+        country: b.country,
+        shipping_first_name: s.first_name,
+        shipping_last_name: s.last_name,
+        shipping_address: s.address,
+        shipping_address2: s.address2,
+        shipping_city: s.city,
+        shipping_state_or_province: s.state_or_province,
+        shipping_postal_code: s.postal_code,
+        shipping_country: s.country,
+        shipping_email: s.email,
+        shipping_phone: s.phone
+    };
+}
+
+function showAfterPayment(handle) {
+    var customer = lastCustomer || {};
+    document.getElementById('after-payment').textContent =
+        '# 1. Confirm the charge and read its customer handle\n' +
+        'curl -s -u "$REEPAY_KEY:" https://api.reepay.com/v1/charge/' + encodeURIComponent(handle) + '\n\n' +
+        '# 2. Save the buyer on that customer (handle from step 1, field "customer")\n' +
+        'curl -s -X PUT https://api.reepay.com/v1/customer/$CUSTOMER_HANDLE \\\n' +
+        '  -u "$REEPAY_KEY:" -H \'Content-Type: application/json\' \\\n' +
+        '  -d ' + shellQuote(JSON.stringify(customer));
 }
 
 function toAmount(price) {
@@ -145,20 +250,24 @@ function pad(number, width) {
     return text;
 }
 
-function logEvent(event) {
+function appendLog(text) {
     var now = new Date();
     var delta = lastEventTime === null ? '-' : '+' + (now.getTime() - lastEventTime) + ' ms';
     lastEventTime = now.getTime();
     var time = pad(now.getHours(), 2) + ':' + pad(now.getMinutes(), 2) + ':' + pad(now.getSeconds(), 2) + '.' + pad(now.getMilliseconds(), 3);
-    var data = event.data !== undefined ? event.data : event.error;
-    var line = time + ' (' + delta + ') ' + event.type + ' / ' + event.message + ' [' + event.id + '] ' + (safeStringify(data) || '');
-    if (data !== event.error && event.error) {
-        line += ' error=' + safeStringify(event.error);
-    }
-    logLines.push(line);
+    logLines.push(time + ' (' + delta + ') ' + text);
     var log = document.getElementById('event-log');
     log.textContent = logLines.join('\n');
     log.scrollTop = log.scrollHeight;
+}
+
+function logEvent(event) {
+    var data = event.data !== undefined ? event.data : event.error;
+    var line = event.type + ' / ' + (event.message || '-') + ' [' + event.id + '] ' + (safeStringify(data) || '');
+    if (data !== event.error && event.error) {
+        line += ' error=' + safeStringify(event.error);
+    }
+    appendLog(line);
 }
 
 function copyLog() {
@@ -215,6 +324,7 @@ function toReepayAddress(contact) {
 }
 
 function handleAuthorized(data, buttonIndex) {
+    lastCustomer = toCustomerUpdate(data.billingContact, data.shippingContact);
     document.getElementById('charge-preview').textContent = JSON.stringify({
         customer: toReepayCustomer(data.billingContact, data.shippingContact),
         shipping_address: toReepayAddress(data.shippingContact),
@@ -230,29 +340,29 @@ function handleAuthorized(data, buttonIndex) {
 
 function handleInteractionEvents(data, buttonIndex) {
     var resBuilder = data.responseBuilder;
+    var item = itemFor(buttonIndex);
+    if (resBuilder.builderType === 'ShippingMethodSelected') {
+        var picked = findShippingMethod(data.interactionData.identifier, buttonIndex);
+        selectedShipping[buttonIndex] = picked;
+        showSessionUpdate(item, picked, 'Shipping method picked: ' + picked.label + '. The shop\'s server would send this before the page answers (reepay-checkout PR 928, not merged). Nothing is sent from this page.');
+    }
     if (resBuilder.builderType === 'ShippingContactSelected') {
-        var price = buttonIndex >= 0 ? parseFloat(storeItems[buttonIndex].price) : 0;
+        var price = buttonIndex >= 0 ? parseFloat(item.price) : 0;
+        var extraLines = [];
         switch (buttonIndex) {
             case 1:
             case 4:
                 resBuilder.addNewLineItems({label: 'New LineItem!', amount: '1.00'});
                 resBuilder.setNewTotalAmount(toAmount(price + 1));
-                resBuilder.addNewShippingMethod({
-                    "label": "Fresh New Shipping",
-                    "amount": "0.00",
-                    "detail": "Arrives in 5-7 minutes",
-                    "identifier": "freshShipping"
-                });
+                resBuilder.addNewShippingMethod(freshShipping(buttonIndex));
+                extraLines.push({ordertext: 'New LineItem!', amount: 100, quantity: 1});
+                selectedShipping[buttonIndex] = freshShipping(buttonIndex);
                 break;
             case 2:
             case 5:
-                resBuilder.addNewShippingMethod({
-                    "label": "Fresh New Shipping",
-                    "amount": "0.10",
-                    "detail": "Arrives in 5-7 minutes",
-                    "identifier": "freshShipping"
-                });
+                resBuilder.addNewShippingMethod(freshShipping(buttonIndex));
                 resBuilder.setNewTotalAmount(toAmount(price + 0.1));
+                selectedShipping[buttonIndex] = freshShipping(buttonIndex);
                 break;
         }
 
@@ -260,6 +370,7 @@ function handleInteractionEvents(data, buttonIndex) {
             resBuilder.addNewError(ReepayApplePay.ERROR_CODE.SHIPPING_CONTACT_INVALID, ReepayApplePay.ERROR_CONTACT_FIELD.POSTAL_CODE, "Invalid postal code");
         }
         showError = !showError;
+        showSessionUpdate(item, selectedShipping[buttonIndex] || shippingMethods.freeShipping, 'Address changed. The method that stays selected (the first of the new list if the answer carries one) is priced. Nothing is sent from this page.', extraLines);
     }
 
     resBuilder.sendResponse();
@@ -279,8 +390,15 @@ function onEvent(event) {
             case eventType.Authorized:
                 handleAuthorized(event.data, buttonIndex);
                 break;
+            case eventType.Success:
+                if (event.data && event.data.handle) {
+                    showAfterPayment(event.data.handle);
+                }
+                delete selectedShipping[buttonIndex];
+                break;
             case eventType.Cancel:
                 showError = false;
+                delete selectedShipping[buttonIndex];
                 break;
             default:
                 break;
@@ -301,6 +419,8 @@ function newBuilder(item) {
     })
         .addShippingMethod(shippingMethods.freeShipping)
         .addShippingMethod(shippingMethods.expressShipping)
+        .addShippingMethod(shippingMethods.parcelLocker)
+        .addShippingMethod(shippingMethods.sameDay)
         .setShippingType(ReepayApplePay.SHIPPING_TYPE.SHIPPING)
         .addRequiredBillingContactField(contactField.POSTAL_ADDRESS)
         .addRequiredBillingContactField(contactField.NAME)
