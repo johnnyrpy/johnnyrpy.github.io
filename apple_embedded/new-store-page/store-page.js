@@ -75,8 +75,27 @@ var shippingMethods = {
         "amount": "1.00",
         "detail": "Arrives in 2-3 days",
         "identifier": "expressShipping"
+    },
+    parcelLocker: {
+        "label": "Parcel Locker Pickup",
+        "amount": "0.50",
+        "detail": "Ready in 3-4 days",
+        "identifier": "parcelLocker"
+    },
+    sameDay: {
+        "label": "Same-day Delivery",
+        "amount": "4.00",
+        "detail": "Arrives today if ordered before 14:00",
+        "identifier": "sameDay"
     }
 };
+var freshShipping = {
+    "label": "Fresh New Shipping",
+    "amount": "0.00",
+    "detail": "Arrives in 5-7 minutes",
+    "identifier": "freshShipping"
+};
+var lastCustomer = null;
 var lineItems = {
     salesTax: {
         "label": "Sales Tax",
@@ -107,6 +126,57 @@ function getSessionId(item) {
     }
     setSessionMessage('Using ' + id + ' for "' + item.title + '" (' + toAmount(item.price) + ' DKK).', 'info');
     return Promise.resolve(id);
+}
+
+function toMinor(amount) {
+    return Math.round(parseFloat(amount) * 100);
+}
+
+function itemFor(buttonIndex) {
+    return buttonIndex >= 0 ? storeItems[buttonIndex] : {title: 'Basket', price: basketTotal()};
+}
+
+function findShippingMethod(identifier) {
+    if (identifier === freshShipping.identifier) {
+        return freshShipping;
+    }
+    for (var key in shippingMethods) {
+        if (shippingMethods[key].identifier === identifier) {
+            return shippingMethods[key];
+        }
+    }
+    return shippingMethods.freeShipping;
+}
+
+function currentSessionId() {
+    var id = document.getElementById('session-id').value.trim();
+    return SESSION_ID_PATTERN.test(id) ? id : 'cs_...';
+}
+
+function showSessionUpdate(item, method, reason) {
+    var body = {
+        order_lines: [
+            {ordertext: item.title, amount: toMinor(item.price), quantity: 1},
+            {ordertext: method.label, amount: toMinor(method.amount), quantity: 1}
+        ]
+    };
+    document.getElementById('session-update-preview').textContent =
+        reason + '\n\n' +
+        'curl -s -X PUT https://checkout-api.reepay.com/v1/session/charge/' + currentSessionId() + ' \\\n' +
+        '  -u "$REEPAY_KEY:" -H \'Content-Type: application/json\' \\\n' +
+        "  -d '" + JSON.stringify(body) + "'";
+}
+
+function showAfterPayment(handle) {
+    var customer = lastCustomer ? JSON.parse(JSON.stringify(lastCustomer)) : {};
+    delete customer.generate_handle;
+    document.getElementById('after-payment').textContent =
+        '# 1. Confirm the charge and read its customer handle\n' +
+        'curl -s -u "$REEPAY_KEY:" https://api.reepay.com/v1/charge/' + encodeURIComponent(handle) + '\n\n' +
+        '# 2. Save the buyer on that customer (handle from step 1, field "customer")\n' +
+        'curl -s -X PUT https://api.reepay.com/v1/customer/$CUSTOMER_HANDLE \\\n' +
+        '  -u "$REEPAY_KEY:" -H \'Content-Type: application/json\' \\\n' +
+        "  -d '" + JSON.stringify(customer) + "'";
 }
 
 function toAmount(price) {
@@ -215,6 +285,7 @@ function toReepayAddress(contact) {
 }
 
 function handleAuthorized(data, buttonIndex) {
+    lastCustomer = toReepayCustomer(data.billingContact, data.shippingContact);
     document.getElementById('charge-preview').textContent = JSON.stringify({
         customer: toReepayCustomer(data.billingContact, data.shippingContact),
         shipping_address: toReepayAddress(data.shippingContact),
@@ -230,19 +301,19 @@ function handleAuthorized(data, buttonIndex) {
 
 function handleInteractionEvents(data, buttonIndex) {
     var resBuilder = data.responseBuilder;
+    if (resBuilder.builderType === 'ShippingMethodSelected') {
+        var picked = findShippingMethod(data.interactionData.identifier);
+        showSessionUpdate(itemFor(buttonIndex), picked, 'Shipping method picked: ' + picked.label + '. With the update endpoint (reepay-checkout PR 928, not merged) the shop\'s server would send this before the page answers. Nothing is sent from this page.');
+    }
     if (resBuilder.builderType === 'ShippingContactSelected') {
+        showSessionUpdate(itemFor(buttonIndex), shippingMethods.freeShipping, 'Address changed: the first method of the new list is selected without a pick event, so the server would price the order for it. Nothing is sent from this page.');
         var price = buttonIndex >= 0 ? parseFloat(storeItems[buttonIndex].price) : 0;
         switch (buttonIndex) {
             case 1:
             case 4:
                 resBuilder.addNewLineItems({label: 'New LineItem!', amount: '1.00'});
                 resBuilder.setNewTotalAmount(toAmount(price + 1));
-                resBuilder.addNewShippingMethod({
-                    "label": "Fresh New Shipping",
-                    "amount": "0.00",
-                    "detail": "Arrives in 5-7 minutes",
-                    "identifier": "freshShipping"
-                });
+                resBuilder.addNewShippingMethod(freshShipping);
                 break;
             case 2:
             case 5:
@@ -279,6 +350,11 @@ function onEvent(event) {
             case eventType.Authorized:
                 handleAuthorized(event.data, buttonIndex);
                 break;
+            case eventType.Success:
+                if (event.data && event.data.handle) {
+                    showAfterPayment(event.data.handle);
+                }
+                break;
             case eventType.Cancel:
                 showError = false;
                 break;
@@ -301,6 +377,8 @@ function newBuilder(item) {
     })
         .addShippingMethod(shippingMethods.freeShipping)
         .addShippingMethod(shippingMethods.expressShipping)
+        .addShippingMethod(shippingMethods.parcelLocker)
+        .addShippingMethod(shippingMethods.sameDay)
         .setShippingType(ReepayApplePay.SHIPPING_TYPE.SHIPPING)
         .addRequiredBillingContactField(contactField.POSTAL_ADDRESS)
         .addRequiredBillingContactField(contactField.NAME)
