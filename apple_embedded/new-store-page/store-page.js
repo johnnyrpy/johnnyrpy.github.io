@@ -1,0 +1,435 @@
+var storeItems = [
+    {
+        imageURL: 'https://images.unsplash.com/photo-1425082661705-1834bfd09dca?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3455&q=80',
+        title: 'Small ball of happiness',
+        description: 'Quite fluffy. Fragile, handle with care.',
+        price: '0.5'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1533152162573-93ad94eb20f6?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3456&q=80',
+        title: 'Bigger ball of happiness',
+        description: 'Extra fluff included!',
+        price: '1'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1518791841217-8f162f1e1131?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3450&q=80',
+        title: 'Judgmental cat',
+        description: '5 years experience judging people.',
+        price: '12'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1548546738-8509cb246ed3?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
+        title: 'Some Title',
+        description: 'Some description, lorem ipsum and so on.',
+        price: '2'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1552633832-4f5a1b110980?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
+        title: 'Some Title',
+        description: 'Some description, lorem ipsum and so on.',
+        price: '10'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1452570053594-1b985d6ea890?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
+        title: 'Some Title',
+        description: 'Some description, lorem ipsum and so on.',
+        price: '1.5'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1483046143115-b056e5287e87?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3453&q=80',
+        title: 'Some Title',
+        description: 'Some description, lorem ipsum and so on.',
+        price: '12'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1539&q=80',
+        title: 'Some Title',
+        description: 'Some description, lorem ipsum and so on.',
+        price: '2.5'
+    },
+    {
+        imageURL: 'https://images.unsplash.com/photo-1505628346881-b72b27e84530?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=5134&q=80',
+        title: 'Some Title',
+        description: 'Some description, lorem ipsum and so on.',
+        price: '3'
+    }
+];
+var storeItemsContainer = document.getElementById('storeItemsContainer');
+var SESSION_ID_PATTERN = /^cs_[0-9a-f]{32}$/;
+var basket = [];
+var applePayButtons = [];
+var mainApplePayButton;
+var showError = false;
+var lastEventTime = null;
+var logLines = [];
+
+var shippingMethods = {
+    freeShipping: {
+        "label": "Free Standard Shipping",
+        "amount": "0.00",
+        "detail": "Arrives in 5-7 days",
+        "identifier": "standardShipping"
+    },
+    expressShipping: {
+        "label": "Express Shipping",
+        "amount": "1.00",
+        "detail": "Arrives in 2-3 days",
+        "identifier": "expressShipping"
+    }
+};
+var lineItems = {
+    salesTax: {
+        "label": "Sales Tax",
+        "amount": "0.00"
+    },
+    shipping: {
+        "label": "Shipping",
+        "amount": "0.00"
+    }
+};
+
+function setSessionMessage(text, level) {
+    var box = document.getElementById('session-message');
+    box.className = 'alert mb-0 alert-' + level;
+    box.textContent = text;
+}
+
+// shortcut: one pasted session id for every button, call the shop's server here when it exists
+function getSessionId(item) {
+    var id = document.getElementById('session-id').value.trim();
+    if (!id) {
+        setSessionMessage('The Session id field is empty. Create a session with the command below and paste its id above, then click again.', 'danger');
+        return Promise.reject(new Error('empty session id'));
+    }
+    if (!SESSION_ID_PATTERN.test(id)) {
+        setSessionMessage('"' + id + '" is not a session id: it must be cs_ followed by 32 hex characters.', 'danger');
+        return Promise.reject(new Error('malformed session id'));
+    }
+    setSessionMessage('Using ' + id + ' for "' + item.title + '" (' + toAmount(item.price) + ' DKK).', 'info');
+    return Promise.resolve(id);
+}
+
+function toAmount(price) {
+    return parseFloat(price).toFixed(2);
+}
+
+function buttonIndexOf(eventId) {
+    var match = /(\d+)$/.exec(eventId || '');
+    return match ? parseInt(match[1], 10) : -1;
+}
+
+function safeStringify(value) {
+    try {
+        return JSON.stringify(value, function (key, val) {
+            if (typeof val === 'function') {
+                return undefined;
+            }
+            if (key === 'responseBuilder' && val) {
+                return {builderType: val.builderType};
+            }
+            if (val instanceof Error) {
+                return {name: val.name, message: val.message};
+            }
+            return val;
+        });
+    } catch (e) {
+        return '[unserializable: ' + e.message + ']';
+    }
+}
+
+function pad(number, width) {
+    var text = '' + number;
+    while (text.length < width) {
+        text = '0' + text;
+    }
+    return text;
+}
+
+function logEvent(event) {
+    var now = new Date();
+    var delta = lastEventTime === null ? '-' : '+' + (now.getTime() - lastEventTime) + ' ms';
+    lastEventTime = now.getTime();
+    var time = pad(now.getHours(), 2) + ':' + pad(now.getMinutes(), 2) + ':' + pad(now.getSeconds(), 2) + '.' + pad(now.getMilliseconds(), 3);
+    var data = event.data !== undefined ? event.data : event.error;
+    var line = time + ' (' + delta + ') ' + event.type + ' / ' + event.message + ' [' + event.id + '] ' + (safeStringify(data) || '');
+    if (data !== event.error && event.error) {
+        line += ' error=' + safeStringify(event.error);
+    }
+    logLines.push(line);
+    var log = document.getElementById('event-log');
+    log.textContent = logLines.join('\n');
+    log.scrollTop = log.scrollHeight;
+}
+
+function copyLog() {
+    var text = logLines.join('\n');
+    var status = document.getElementById('copy-status');
+    function fallback() {
+        var area = document.createElement('textarea');
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        var copied = document.execCommand('copy');
+        document.body.removeChild(area);
+        status.textContent = copied ? 'Copied.' : 'Copy failed: select the log text by hand.';
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+            status.textContent = 'Copied.';
+        }, fallback);
+    } else {
+        fallback();
+    }
+}
+
+// The merchant decides: send customer_handle for a customer they already have, or this object to create a new one.
+function toReepayCustomer(billing, shipping) {
+    billing = billing || {};
+    shipping = shipping || {};
+    return {
+        generate_handle: true,
+        first_name: billing.givenName,
+        last_name: billing.familyName,
+        email: shipping.emailAddress,
+        phone: shipping.phoneNumber
+    };
+}
+
+function toReepayAddress(contact) {
+    if (!contact) {
+        return undefined;
+    }
+    var lines = contact.addressLines || [];
+    return {
+        first_name: contact.givenName,
+        last_name: contact.familyName,
+        address: lines[0],
+        address2: lines[1],
+        city: contact.locality,
+        postal_code: contact.postalCode,
+        state_or_province: contact.administrativeArea,
+        country: contact.countryCode && contact.countryCode.toUpperCase(),
+        email: contact.emailAddress,
+        phone: contact.phoneNumber
+    };
+}
+
+function handleAuthorized(data, buttonIndex) {
+    document.getElementById('charge-preview').textContent = JSON.stringify({
+        customer: toReepayCustomer(data.billingContact, data.shippingContact),
+        shipping_address: toReepayAddress(data.shippingContact),
+        billing_address: toReepayAddress(data.billingContact)
+    }, null, 2);
+
+    if (buttonIndex >= 0 && buttonIndex < 3) {
+        data.confirm();
+    } else {
+        data.reject();
+    }
+}
+
+function handleInteractionEvents(data, buttonIndex) {
+    var resBuilder = data.responseBuilder;
+    if (resBuilder.builderType === 'ShippingContactSelected') {
+        var price = buttonIndex >= 0 ? parseFloat(storeItems[buttonIndex].price) : 0;
+        switch (buttonIndex) {
+            case 1:
+            case 4:
+                resBuilder.addNewLineItems({label: 'New LineItem!', amount: '1.00'});
+                resBuilder.setNewTotalAmount(toAmount(price + 1));
+                resBuilder.addNewShippingMethod({
+                    "label": "Fresh New Shipping",
+                    "amount": "0.00",
+                    "detail": "Arrives in 5-7 minutes",
+                    "identifier": "freshShipping"
+                });
+                break;
+            case 2:
+            case 5:
+                resBuilder.addNewShippingMethod({
+                    "label": "Fresh New Shipping",
+                    "amount": "0.10",
+                    "detail": "Arrives in 5-7 minutes",
+                    "identifier": "freshShipping"
+                });
+                resBuilder.setNewTotalAmount(toAmount(price + 0.1));
+                break;
+        }
+
+        if (showError) {
+            resBuilder.addNewError(ReepayApplePay.ERROR_CODE.SHIPPING_CONTACT_INVALID, ReepayApplePay.ERROR_CONTACT_FIELD.POSTAL_CODE, "Invalid postal code");
+        }
+        showError = !showError;
+    }
+
+    resBuilder.sendResponse();
+}
+
+function onEvent(event) {
+    try {
+        logEvent(event);
+        var buttonIndex = buttonIndexOf(event.id);
+        var eventType = ReepayApplePay.EVENT_TYPE;
+        switch (event.type) {
+            case eventType.Interact:
+                if (event.message === ReepayApplePay.EVENT_CODE.interaction_request) {
+                    handleInteractionEvents(event.data, buttonIndex);
+                }
+                break;
+            case eventType.Authorized:
+                handleAuthorized(event.data, buttonIndex);
+                break;
+            case eventType.Cancel:
+                showError = false;
+                break;
+            default:
+                break;
+        }
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function newBuilder(item) {
+    var contactField = ReepayApplePay.CONTACT_FIELD;
+    return new ReepayApplePay.ApplePayBuilder({
+        session: function () {
+            return getSessionId(item);
+        },
+        shopName: 'Reepay Sandbox Shop',
+        display: {amount: toAmount(item.price), currencyCode: 'DKK', countryCode: 'DK'}
+    })
+        .addShippingMethod(shippingMethods.freeShipping)
+        .addShippingMethod(shippingMethods.expressShipping)
+        .setShippingType(ReepayApplePay.SHIPPING_TYPE.SHIPPING)
+        .addRequiredBillingContactField(contactField.POSTAL_ADDRESS)
+        .addRequiredBillingContactField(contactField.NAME)
+        .addRequiredBillingContactField(contactField.PHONETIC_NAME)
+        .addRequiredShippingContactField(contactField.POSTAL_ADDRESS)
+        .addRequiredShippingContactField(contactField.NAME)
+        .addRequiredShippingContactField(contactField.PHONE)
+        .addRequiredShippingContactField(contactField.EMAIL)
+        .addLineItem(lineItems.salesTax)
+        .addLineItem(lineItems.shipping)
+        .listenForPaymentMethodChanges(true)
+        .listenForShippingMethodChanges(true)
+        .listenForShippingContactChanges(true)
+        .setButtonHeight('40px');
+}
+
+function basketTotal() {
+    return basket.reduce(function (sum, item) {
+        return sum + parseFloat(item.price);
+    }, 0);
+}
+
+function createMainButton() {
+    mainApplePayButton = newBuilder({title: 'Basket', price: basketTotal()})
+        .setButtonStyle(ReepayApplePay.BUTTON_STYLE.WHITE)
+        .setButtonType(ReepayApplePay.BUTTON_TYPE.CHECK_OUT)
+        .setButtonWidth('200px')
+        .createApplePayButton('main-apple-pay-checkout');
+}
+
+function initApplePay() {
+    try {
+        ReepayApplePay.eventObserver.subscribe(onEvent);
+        createStoreItems();
+    } catch (e) {
+        console.error(e);
+        document.getElementById('storeItemsContainer').innerHTML = '';
+        createStoreItemsWithoutApplePay();
+    }
+}
+
+function createStoreItems() {
+    for (var i = 0; i < storeItems.length; i++) {
+        createStoreItem(storeItems[i], i);
+        applePayButtons.push(newBuilder(storeItems[i]).createApplePayButton('apple-pay-button-container-' + i));
+    }
+    createMainButton();
+}
+
+function createStoreItemsWithoutApplePay() {
+    for (var i = 0; i < storeItems.length; i++) {
+        createStoreItem(storeItems[i], i);
+    }
+}
+
+function createStoreItem(storeItemData, index) {
+    var storeItem = document.createElement('div');
+    storeItem.classList.add('store-item');
+
+    var itemPicture = document.createElement('img');
+    itemPicture.src = storeItemData.imageURL;
+    storeItem.appendChild(itemPicture);
+
+    var itemContent = document.createElement('div');
+    itemContent.classList.add('content-container');
+
+    var itemTitle = document.createElement('h3');
+    itemTitle.innerText = storeItemData.title;
+    var itemDescription = document.createElement('p');
+    itemDescription.innerText = storeItemData.description;
+    var itemPrice = document.createElement('p');
+    itemPrice.innerText = storeItemData.price + ' DKK - ';
+
+    var itemTransactionState = document.createElement('span');
+    if (index < 3) {
+        itemTransactionState.innerText += 'Payment will succeed';
+        itemTransactionState.style.color = '#048951';
+    } else {
+        itemTransactionState.innerText += 'Payment will fail';
+        itemTransactionState.style.color = '#ff0000';
+    }
+    itemTransactionState.style.fontWeight = '500';
+    itemPrice.appendChild(itemTransactionState);
+
+    itemContent.appendChild(itemTitle);
+    itemContent.appendChild(itemDescription);
+    itemContent.appendChild(itemPrice);
+    storeItem.appendChild(itemContent);
+
+    var actionsContainer = document.createElement('div');
+    actionsContainer.classList.add('actions-container');
+    var addToBasketButton = document.createElement('button');
+    addToBasketButton.classList.add('add-to-basket-button');
+    addToBasketButton.classList.add('btn');
+    addToBasketButton.classList.add('btn-info');
+    addToBasketButton.innerHTML = 'Add to basket';
+
+    addToBasketButton.addEventListener('click', function (evt) {
+        basket.push(storeItems[index]);
+        document.getElementById('item-counter').innerHTML = 'Items: ' + basket.length;
+        if (mainApplePayButton) {
+            createMainButton();
+        }
+    });
+
+    actionsContainer.appendChild(addToBasketButton);
+
+    var applePayButton = document.createElement('div');
+    applePayButton.id = 'apple-pay-button-container-' + index;
+
+    actionsContainer.appendChild(applePayButton);
+
+    itemContent.appendChild(actionsContainer);
+    storeItem.appendChild(itemContent);
+    storeItemsContainer.appendChild(storeItem);
+}
+
+window.onload = function () {
+    initApplePay();
+};
+
+document.getElementById('copy-log').addEventListener('click', copyLog);
+document.getElementById('session-id').addEventListener('input', function () {
+    var id = this.value.trim();
+    if (!id) {
+        setSessionMessage('No session id yet. Create one with the command below and paste it here.', 'warning');
+    } else if (SESSION_ID_PATTERN.test(id)) {
+        setSessionMessage('Session id accepted. Click an Apple Pay button.', 'success');
+    } else {
+        setSessionMessage('Not a session id yet: it must be cs_ followed by 32 hex characters.', 'warning');
+    }
+});
