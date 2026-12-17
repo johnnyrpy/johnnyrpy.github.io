@@ -21,6 +21,20 @@
 <div class="test-panel">
     <div class="card">
         <div class="card-body">
+            <h5 class="card-title">Test scenarios</h5>
+            <ul class="mb-2">
+                <li><b>Product 4:</b> every address change answers with the four shipping methods again, in the same order. Rejects at approval: nothing is charged.</li>
+                <li><b>Product 7:</b> every address change answers with only the first shipping method. Rejects at approval: nothing is charged.</li>
+                <li><b>Product 8:</b> every answer to every event carries the Sales Tax row and a Shipping row with the picked method's amount. Rejects at approval: nothing is charged.</li>
+                <li><b>Coupons (all buttons):</b> <code>DEMO10</code> takes 0.10 off, <code>EXPIRED</code> is answered as expired, an empty code removes the coupon, anything else is invalid.</li>
+                <li><b>Pause:</b> products 1 to 3 wait this long before <code>confirm()</code>, so you can change the order by hand between approval and the charge. Capped at 20 s: from 24 s the SDK charges nothing.</li>
+            </ul>
+            <label for="confirm-delay" class="font-weight-bold mb-1">Seconds to wait before confirm</label>
+            <input id="confirm-delay" class="form-control" type="number" min="0" max="20" step="1" value="0">
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
             <h5 class="card-title">Session-based SDK test build</h5>
             <p class="mb-2">SDK bundle built from <code>BP-3679-apple-pay-sdk-charge-session</code> at commit <code id="sdk-commit">3cea3969bd29fa45b76140052eeb4aed7bd533d7</code>. Not released.</p>
             <label for="session-id" class="font-weight-bold">Session id</label>
