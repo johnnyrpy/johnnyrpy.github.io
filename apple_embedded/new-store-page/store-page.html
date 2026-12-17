@@ -44,7 +44,7 @@ curl -s -X POST https://checkout-api.reepay.com/v1/session/charge \
     <div class="card">
         <div class="card-body">
             <h5 class="card-title">Interact</h5>
-            <p>The shipping and total changes this page answers with (extra line item, a new shipping method, a postal code error on every second address change) are not sent to any server. The order is not changed on the server, so the session's total wins. Four shipping methods are offered (0.00, 1.00, 0.50 and 4.00 DKK): for the sheet to show the right total, create the session with the shipping price in an order line.</p>
+            <p>The shipping and total changes this page answers with (extra line item, a new shipping method, a postal code error on every second address change) are not sent to any server. The order is not changed on the server, so the session's total wins. Four shipping methods are offered (0.00, 1.00, 0.50 and 4.00 DKK): for the sheet to show the right total, create the session with the shipping price in an order line. The 2nd, 3rd, 5th and 6th products replace the list with Fresh New Shipping after the first address change, so the others keep all four methods. This page answers at once: an update run after the last Interact and before approval makes <code>confirm()</code> close the sheet with <code>total_mismatch</code> and charge nothing, because holding the answer needs a server.</p>
             <p class="mb-1 font-weight-bold">Update the shop's server would send</p>
             <pre id="session-update-preview">Nothing yet. Change the address or pick a shipping method in the sheet.</pre>
         </div>
