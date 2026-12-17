@@ -40,7 +40,6 @@ body {
 
 .store-item {
     width: 350px;
-    height: 440px;
     display: block;
     position: relative;
     margin-bottom: 70px;
@@ -62,6 +61,12 @@ body {
 .store-item p {
     margin-bottom: 10px;
     padding-left: 10px;
+}
+
+.store-item ul {
+    margin-bottom: 10px;
+    padding-left: 30px;
+    font-size: 14px;
 }
 
 .store-item .content-container {

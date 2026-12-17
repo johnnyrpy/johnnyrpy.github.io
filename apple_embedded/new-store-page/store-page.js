@@ -1,56 +1,65 @@
+var LINES_DROPPED = 'Line items: Sales Tax and Shipping when the sheet opens. The answers carry none, so they disappear.';
+var LINES_EXTRA = 'Line items: the address answer sends only "New LineItem! 1.00". Later answers carry none.';
+var LINES_KEPT = 'Line items: every answer sends Sales Tax and Shipping. Shipping shows the picked method\'s price.';
+var METHODS_FIXED = 'Shipping: four methods. The list never changes.';
+var METHODS_FRESH_FREE = 'Shipping: the address answer replaces the list with Fresh New Shipping (0.00).';
+var METHODS_FRESH_PRICED = 'Shipping: the address answer replaces the list with Fresh New Shipping (0.10).';
+var METHODS_AGAIN = 'Shipping: every address answer sends the four methods again, in the same order.';
+var METHODS_ONE = 'Shipping: every address answer cuts the list to Free Standard Shipping.';
+
 var storeItems = [
     {
         imageURL: 'https://images.unsplash.com/photo-1425082661705-1834bfd09dca?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3455&q=80',
         title: 'Small ball of happiness',
-        description: 'Quite fluffy. Fragile, handle with care.',
+        includes: [LINES_DROPPED, METHODS_FIXED],
         price: '0.5'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1533152162573-93ad94eb20f6?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3456&q=80',
         title: 'Bigger ball of happiness',
-        description: 'Extra fluff included!',
+        includes: [LINES_EXTRA, METHODS_FRESH_FREE],
         price: '1'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1518791841217-8f162f1e1131?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3450&q=80',
         title: 'Judgmental cat',
-        description: '5 years experience judging people.',
+        includes: [LINES_DROPPED, METHODS_FRESH_PRICED],
         price: '12'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1548546738-8509cb246ed3?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
-        title: 'Some Title',
-        description: 'Some description, lorem ipsum and so on.',
+        title: 'Method list sent again',
+        includes: [LINES_DROPPED, METHODS_AGAIN],
         price: '2'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1552633832-4f5a1b110980?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
-        title: 'Some Title',
-        description: 'Some description, lorem ipsum and so on.',
+        title: 'Extra line item',
+        includes: [LINES_EXTRA, METHODS_FRESH_FREE],
         price: '10'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1452570053594-1b985d6ea890?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
-        title: 'Some Title',
-        description: 'Some description, lorem ipsum and so on.',
+        title: 'Priced new method',
+        includes: [LINES_DROPPED, METHODS_FRESH_PRICED],
         price: '1.5'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1483046143115-b056e5287e87?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3453&q=80',
-        title: 'Some Title',
-        description: 'Some description, lorem ipsum and so on.',
+        title: 'List cut to one method',
+        includes: [LINES_DROPPED, METHODS_ONE],
         price: '12'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1539&q=80',
-        title: 'Some Title',
-        description: 'Some description, lorem ipsum and so on.',
+        title: 'Line items in every answer',
+        includes: [LINES_KEPT, METHODS_FIXED],
         price: '2.5'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1505628346881-b72b27e84530?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=5134&q=80',
-        title: 'Some Title',
-        description: 'Some description, lorem ipsum and so on.',
+        title: 'Plain sheet',
+        includes: [LINES_DROPPED, METHODS_FIXED],
         price: '3'
     }
 ];
@@ -92,11 +101,6 @@ var shippingMethods = {
 var shippingMethodList = [shippingMethods.freeShipping, shippingMethods.expressShipping, shippingMethods.parcelLocker, shippingMethods.sameDay];
 var MAX_CONFIRM_DELAY_S = 20;
 var COUPON_DISCOUNT = 0.10;
-var scenarioLabels = {
-    3: 'Test: method list sent again',
-    6: 'Test: list cut to one method',
-    7: 'Test: rows sent again'
-};
 var FRESH_SHIPPING_ID = 'freshShipping';
 var selectedShipping = {};
 var lastCustomer = null;
@@ -567,28 +571,18 @@ function createStoreItem(storeItemData, index) {
     itemContent.classList.add('content-container');
 
     var itemTitle = document.createElement('h3');
-    itemTitle.innerText = storeItemData.title;
-    var itemDescription = document.createElement('p');
-    itemDescription.innerText = storeItemData.description;
+    itemTitle.innerText = (index + 1) + '. ' + storeItemData.title;
+    var itemDescription = document.createElement('ul');
+    storeItemData.includes.concat([
+        'Coupons: DEMO10 takes 0.10 off, EXPIRED is expired, any other code is invalid.',
+        index < 3 ? 'At approval: charges the session total, after the pause if one is set.' : 'At approval: rejects, so nothing is charged.'
+    ]).forEach(function (line) {
+        var entry = document.createElement('li');
+        entry.textContent = line;
+        itemDescription.appendChild(entry);
+    });
     var itemPrice = document.createElement('p');
-    itemPrice.innerText = storeItemData.price + ' DKK - ';
-
-    var itemTransactionState = document.createElement('span');
-    if (index < 3) {
-        itemTransactionState.innerText += 'Payment will succeed';
-        itemTransactionState.style.color = '#048951';
-    } else {
-        itemTransactionState.innerText += 'Payment will fail';
-        itemTransactionState.style.color = '#ff0000';
-    }
-    itemTransactionState.style.fontWeight = '500';
-    itemPrice.appendChild(itemTransactionState);
-    if (scenarioLabels[index]) {
-        var scenario = document.createElement('span');
-        scenario.className = 'badge badge-warning ml-2';
-        scenario.textContent = scenarioLabels[index];
-        itemPrice.appendChild(scenario);
-    }
+    itemPrice.innerText = storeItemData.price + ' DKK';
 
     itemContent.appendChild(itemTitle);
     itemContent.appendChild(itemDescription);
