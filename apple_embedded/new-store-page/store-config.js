@@ -21,6 +21,7 @@ var SLIDERS = [
     {key: 'width', label: 'Width', min: 50, max: 400, rest: 150, note: 'SDK default 150px, basket button 200px'},
     {key: 'height', label: 'Height', min: 20, max: 80, rest: 40, note: 'page default 40px'}
 ];
+var NOT_IN_SDK_KEYS = ['borderRadius', 'padding', 'boxSizing'];
 var NOT_IN_SDK = [
     {label: 'Corner radius', css: '--apple-pay-button-border-radius', type: 'range', min: 0, max: 30, value: 3},
     {label: 'Padding Y', css: '--apple-pay-button-padding', type: 'range', min: 0, max: 30, value: 0},
@@ -195,7 +196,10 @@ function configShape() {
         session: {t: 'values', values: ['function', 'id'], notNull: true},
         shopName: {t: 'string', notNull: true},
         display: objectShape({currencyCode: S, countryCode: S, supportedNetworks: listShape(S)}, true),
-        button: objectShape({style: enumShape('BUTTON_STYLE'), type: enumShape('BUTTON_TYPE'), language: S, width: {t: 'size'}, height: {t: 'size'}}, true),
+        button: objectShape({
+            style: enumShape('BUTTON_STYLE'), type: enumShape('BUTTON_TYPE'), language: S, width: {t: 'size'}, height: {t: 'size'},
+            borderRadius: {t: 'size'}, padding: S, boxSizing: {t: 'values', values: ['border-box', 'content-box']}
+        }, true),
         shippingType: enumShape('SHIPPING_TYPE'),
         shippingMethods: listShape(method),
         requiredBillingContactFields: listShape(enumShape('CONTACT_FIELD')),
@@ -515,6 +519,12 @@ function configNotes(cfg) {
     }
     if ((cfg.shippingMethods || []).length > 1 && !cfg.listen.shippingMethodChanges) {
         notes.push('Several shipping methods need shippingMethodChanges: true, or createApplePayButton throws.');
+    }
+    var unapplied = NOT_IN_SDK_KEYS.filter(function (key) {
+        return cfg.button[key] !== undefined;
+    });
+    if (unapplied.length) {
+        notes.push('button.' + unapplied.join(', button.') + ' stay in the configuration but are not applied: the SDK build this page serves has no setters for them yet.');
     }
     if (cfg.session === 'id') {
         notes.push('Session form "id": the buttons are made once the Session id field holds a valid id, and display is ignored. A paid id cannot be paid again.');
