@@ -9,8 +9,13 @@ var BUTTON_SETTERS = [
     {key: 'type', method: 'setButtonType', label: 'Type', enumName: 'BUTTON_TYPE'},
     {key: 'language', method: 'setButtonLanguage', label: 'Language'},
     {key: 'width', method: 'setButtonWidth', label: 'Width'},
-    {key: 'height', method: 'setButtonHeight', label: 'Height'}
+    {key: 'height', method: 'setButtonHeight', label: 'Height'},
+    {key: 'borderRadius', method: 'setButtonBorderRadius', label: 'Corner radius'},
+    {key: 'padding', method: 'setButtonPadding', label: 'Padding'},
+    {key: 'boxSizing', method: 'setButtonBoxSizing', label: 'Box sizing', enumName: 'BUTTON_BOX_SIZING'}
 ];
+var SELECT_KEYS = ['style', 'type', 'language', 'boxSizing'];
+var PADDING_PATTERN = /^(\d+(?:\.\d+)?)px(?: (\d+(?:\.\d+)?)px)?$/;
 var SIZE_PATTERN = /^\d+(\.\d+)?(px|%|em|rem)$/;
 var AMOUNT_PATTERN = /^-?\d+(\.\d+)?$/;
 var DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(T[0-9:.]+Z?)?$/;
@@ -18,15 +23,13 @@ var DATE_KEYS = ['recurringPaymentStartDate', 'recurringPaymentEndDate', 'deferr
 var CONFIG_SECTIONS = ['display', 'button', 'listen', 'answers'];
 var NETWORK_CHOICES = ['visa', 'mastercard', 'masterCard', 'amex', 'discover', 'dankort'];
 var SLIDERS = [
-    {key: 'width', label: 'Width', min: 50, max: 400, rest: 150, note: 'SDK default 150px, basket button 200px'},
-    {key: 'height', label: 'Height', min: 20, max: 80, rest: 40, note: 'page default 40px'}
+    {key: 'width', label: 'Width', min: 50, max: 400, rest: 150, unset: 'page default', note: 'SDK default 150px, basket button 200px'},
+    {key: 'height', label: 'Height', min: 20, max: 80, rest: 40, unset: 'page default', note: 'page default 40px'},
+    {key: 'borderRadius', label: 'Corner radius', min: 0, max: 30, rest: 3, unset: 'not set', note: 'the SDK leaves the button untouched'}
 ];
-var NOT_IN_SDK_KEYS = ['borderRadius', 'padding', 'boxSizing'];
-var NOT_IN_SDK = [
-    {label: 'Corner radius', css: '--apple-pay-button-border-radius', type: 'range', min: 0, max: 30, value: 3},
-    {label: 'Padding Y', css: '--apple-pay-button-padding', type: 'range', min: 0, max: 30, value: 0},
-    {label: 'Padding X', css: '--apple-pay-button-padding', type: 'range', min: 0, max: 30, value: 0},
-    {label: 'Box sizing', css: '--apple-pay-button-box-sizing', type: 'select', values: ['Border Box', 'Content Box']}
+var PADDING_SLIDERS = [
+    {axis: 'y', label: 'Padding Y', min: 0, max: 30},
+    {axis: 'x', label: 'Padding X', min: 0, max: 30}
 ];
 var CLEAR_METHODS = {
     shippingMethods: 'clearShippingMethods',
@@ -520,12 +523,6 @@ function configNotes(cfg) {
     if ((cfg.shippingMethods || []).length > 1 && !cfg.listen.shippingMethodChanges) {
         notes.push('Several shipping methods need shippingMethodChanges: true, or createApplePayButton throws.');
     }
-    var unapplied = NOT_IN_SDK_KEYS.filter(function (key) {
-        return cfg.button[key] !== undefined;
-    });
-    if (unapplied.length) {
-        notes.push('button.' + unapplied.join(', button.') + ' stay in the configuration but are not applied: the SDK build this page serves has no setters for them yet.');
-    }
     if (cfg.session === 'id') {
         notes.push('Session form "id": the buttons are made once the Session id field holds a valid id, and display is ignored. A paid id cannot be paid again.');
     }
@@ -913,6 +910,11 @@ function sliderPixels(key) {
     return match ? parseFloat(match[1]) : null;
 }
 
+function paddingParts() {
+    var match = PADDING_PATTERN.exec(config.button.padding || '');
+    return match ? {y: parseFloat(match[1]), x: parseFloat(match[2] !== undefined ? match[2] : match[1])} : null;
+}
+
 function syncSliders() {
     SLIDERS.forEach(function (slider) {
         var input = document.getElementById('button-' + slider.key);
@@ -922,13 +924,25 @@ function syncSliders() {
         var pixels = sliderPixels(slider.key);
         var set = config.button[slider.key] !== undefined;
         input.value = pixels !== null ? pixels : slider.rest;
-        document.getElementById('button-' + slider.key + '-value').textContent = set ? config.button[slider.key] : 'page default (' + slider.note + ')';
+        document.getElementById('button-' + slider.key + '-value').textContent = set ? config.button[slider.key] : slider.unset + ' (' + slider.note + ')';
         document.getElementById('button-' + slider.key + '-unset').hidden = !set;
     });
+    var padding = config.button.padding;
+    var parts = paddingParts();
+    PADDING_SLIDERS.forEach(function (slider) {
+        var input = document.getElementById('button-padding-' + slider.axis);
+        if (input) {
+            input.value = parts ? parts[slider.axis] : 0;
+        }
+    });
+    if (document.getElementById('button-padding-value')) {
+        document.getElementById('button-padding-value').textContent = padding !== undefined ? padding : 'not set (the SDK leaves the button untouched)';
+        document.getElementById('button-padding-unset').hidden = padding === undefined;
+    }
 }
 
 function syncButtonControls() {
-    ['style', 'type', 'language'].forEach(function (key) {
+    SELECT_KEYS.forEach(function (key) {
         var select = document.getElementById('button-' + key);
         if (select) {
             var value = config.button[key];
@@ -940,67 +954,89 @@ function syncButtonControls() {
     });
 }
 
+function setterFor(key) {
+    return BUTTON_SETTERS.filter(function (setter) {
+        return setter.key === key;
+    })[0];
+}
+
+function createSelectControl(controls, key) {
+    var setter = setterFor(key);
+    var values = setter.enumName ? enumList(setter.enumName) : LANGUAGES;
+    var select = selectField('button-' + key, values, key === 'boxSizing' ? '(not set)' : '(page default)');
+    select.addEventListener('change', function () {
+        setButtonLook(key, select.value);
+    });
+    controls.appendChild(fieldWrap(setter.label + ' (' + setter.method + ')', select, select.id));
+}
+
+function sliderGroup(controls, id, labelText, min, max, onInput) {
+    var group = node('div', 'form-group mb-2');
+    var label = node('label', 'config-label mb-1', labelText);
+    label.setAttribute('for', id);
+    var input = node('input', 'custom-range');
+    input.type = 'range';
+    input.id = id;
+    input.min = min;
+    input.max = max;
+    input.step = 1;
+    input.addEventListener('input', function () {
+        onInput(input.value);
+    });
+    group.appendChild(label);
+    group.appendChild(input);
+    controls.appendChild(group);
+    return group;
+}
+
+function sliderLine(group, valueId, unsetId, unsetText, onUnset) {
+    var value = node('span', 'config-slider-value');
+    value.id = valueId;
+    var unset = node('button', 'btn btn-link btn-sm p-0 ml-2', unsetText);
+    unset.type = 'button';
+    unset.id = unsetId;
+    unset.addEventListener('click', onUnset);
+    var line = node('div', 'small');
+    line.appendChild(value);
+    line.appendChild(unset);
+    group.appendChild(line);
+}
+
+function createSliderControl(controls, slider) {
+    var group = sliderGroup(controls, 'button-' + slider.key, slider.label + ' (' + setterFor(slider.key).method + ')', slider.min, slider.max, function (pixels) {
+        setButtonLook(slider.key, pixels + 'px');
+    });
+    sliderLine(group, 'button-' + slider.key + '-value', 'button-' + slider.key + '-unset', slider.unset, function () {
+        setButtonLook(slider.key, null);
+    });
+}
+
+function joinPadding() {
+    return document.getElementById('button-padding-y').value + 'px ' + document.getElementById('button-padding-x').value + 'px';
+}
+
+function createPaddingControls(controls) {
+    var last;
+    PADDING_SLIDERS.forEach(function (slider, index) {
+        last = sliderGroup(controls, 'button-padding-' + slider.axis, slider.label + (index === 0 ? ' (setButtonPadding, Y first)' : ' (joined with Y into one value)'), slider.min, slider.max, function () {
+            setButtonLook('padding', joinPadding());
+        });
+    });
+    sliderLine(last, 'button-padding-value', 'button-padding-unset', 'not set', function () {
+        setButtonLook('padding', null);
+    });
+}
+
 function createButtonControls() {
     var controls = document.getElementById('button-controls');
-    BUTTON_SETTERS.slice(0, 3).forEach(function (setter) {
-        var values = setter.enumName ? enumList(setter.enumName) : LANGUAGES;
-        var select = selectField('button-' + setter.key, values, '(page default)');
-        select.addEventListener('change', function () {
-            setButtonLook(setter.key, select.value);
-        });
-        controls.appendChild(fieldWrap(setter.label + ' (' + setter.method + ')', select, select.id));
+    ['style', 'type', 'language'].forEach(function (key) {
+        createSelectControl(controls, key);
     });
     SLIDERS.forEach(function (slider) {
-        var group = node('div', 'form-group mb-2');
-        var label = node('label', 'config-label mb-1', slider.label + ' (setButton' + slider.label + ')');
-        label.setAttribute('for', 'button-' + slider.key);
-        var input = node('input', 'custom-range');
-        input.type = 'range';
-        input.id = 'button-' + slider.key;
-        input.min = slider.min;
-        input.max = slider.max;
-        input.step = 1;
-        var value = node('span', 'config-slider-value');
-        value.id = 'button-' + slider.key + '-value';
-        var unset = node('button', 'btn btn-link btn-sm p-0 ml-2', 'page default');
-        unset.type = 'button';
-        unset.id = 'button-' + slider.key + '-unset';
-        unset.addEventListener('click', function () {
-            setButtonLook(slider.key, null);
-        });
-        input.addEventListener('input', function () {
-            setButtonLook(slider.key, input.value + 'px');
-        });
-        group.appendChild(label);
-        group.appendChild(input);
-        var line = node('div', 'small');
-        line.appendChild(value);
-        line.appendChild(unset);
-        group.appendChild(line);
-        controls.appendChild(group);
+        createSliderControl(controls, slider);
     });
-    var missing = document.getElementById('button-missing');
-    NOT_IN_SDK.forEach(function (control, index) {
-        var group = node('div', 'form-group mb-2');
-        var id = 'button-missing-' + index;
-        var label = node('label', 'config-label mb-1', control.label);
-        label.setAttribute('for', id);
-        var input;
-        if (control.type === 'range') {
-            input = node('input', 'custom-range');
-            input.type = 'range';
-            input.min = control.min;
-            input.max = control.max;
-            input.value = control.value;
-        } else {
-            input = selectField(id, control.values);
-        }
-        input.id = id;
-        input.disabled = true;
-        group.appendChild(label);
-        group.appendChild(input);
-        missing.appendChild(group);
-    });
+    createPaddingControls(controls);
+    createSelectControl(controls, 'boxSizing');
 }
 
 function createConfigPanel() {

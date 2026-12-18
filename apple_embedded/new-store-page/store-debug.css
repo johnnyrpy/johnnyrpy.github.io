@@ -194,20 +194,6 @@ body.log-open {
     font-family: SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-#button-missing {
-    margin-bottom: 8px;
-    padding: 6px 8px;
-    border: 1px dashed #adb5bd;
-    border-radius: 4px;
-    opacity: 0.75;
-}
-
-#button-missing legend {
-    width: auto;
-    margin: 0;
-    padding: 0 4px;
-}
-
 .log-panel {
     position: fixed;
     left: 0;
