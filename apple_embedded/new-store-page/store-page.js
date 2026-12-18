@@ -1,65 +1,56 @@
-var LINES_DROPPED = 'Line items: Sales Tax and Shipping when the sheet opens. The answers carry none, so they disappear.';
-var LINES_EXTRA = 'Line items: the address answer sends only "New LineItem! 1.00". Later answers carry none.';
-var LINES_KEPT = 'Line items: every answer sends Sales Tax and Shipping. Shipping shows the picked method\'s price.';
-var METHODS_FIXED = 'Shipping: four methods. The list never changes.';
-var METHODS_FRESH_FREE = 'Shipping: the address answer replaces the list with Fresh New Shipping (0.00).';
-var METHODS_FRESH_PRICED = 'Shipping: the address answer replaces the list with Fresh New Shipping (0.10).';
-var METHODS_AGAIN = 'Shipping: every address answer sends the four methods again, in the same order.';
-var METHODS_ONE = 'Shipping: every address answer cuts the list to Free Standard Shipping.';
-
 var storeItems = [
     {
         imageURL: 'https://images.unsplash.com/photo-1425082661705-1834bfd09dca?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3455&q=80',
         title: 'Small ball of happiness',
-        includes: [LINES_DROPPED, METHODS_FIXED],
+        tests: 'Sales Tax and Shipping rows vanish after the first answer. Four methods stay.',
         price: '0.5'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1533152162573-93ad94eb20f6?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3456&q=80',
         title: 'Bigger ball of happiness',
-        includes: [LINES_EXTRA, METHODS_FRESH_FREE],
+        tests: 'Address answer adds a 1.00 line item and swaps in Fresh New Shipping (0.00).',
         price: '1'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1518791841217-8f162f1e1131?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3450&q=80',
         title: 'Judgmental cat',
-        includes: [LINES_DROPPED, METHODS_FRESH_PRICED],
+        tests: 'Address answer swaps in Fresh New Shipping (0.10). Rows vanish.',
         price: '12'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1548546738-8509cb246ed3?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
         title: 'Method list sent again',
-        includes: [LINES_DROPPED, METHODS_AGAIN],
+        tests: 'Every address answer sends the four methods again, in the same order.',
         price: '2'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1552633832-4f5a1b110980?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
         title: 'Extra line item',
-        includes: [LINES_EXTRA, METHODS_FRESH_FREE],
+        tests: 'Address answer adds a 1.00 line item and swaps in Fresh New Shipping (0.00).',
         price: '10'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1452570053594-1b985d6ea890?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1534&q=80',
         title: 'Priced new method',
-        includes: [LINES_DROPPED, METHODS_FRESH_PRICED],
+        tests: 'Address answer swaps in Fresh New Shipping (0.10). Rows vanish.',
         price: '1.5'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1483046143115-b056e5287e87?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=3453&q=80',
         title: 'List cut to one method',
-        includes: [LINES_DROPPED, METHODS_ONE],
+        tests: 'Every address answer cuts the list to Free Standard Shipping.',
         price: '12'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=1539&q=80',
         title: 'Line items in every answer',
-        includes: [LINES_KEPT, METHODS_FIXED],
+        tests: 'Every answer carries Sales Tax and a Shipping row at the picked method\'s price.',
         price: '2.5'
     },
     {
         imageURL: 'https://images.unsplash.com/photo-1505628346881-b72b27e84530?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=crop&w=5134&q=80',
         title: 'Plain sheet',
-        includes: [LINES_DROPPED, METHODS_FIXED],
+        tests: 'Baseline: no extra rows or methods, only the postal code error.',
         price: '3'
     }
 ];
@@ -71,6 +62,21 @@ var mainApplePayButton;
 var showError = false;
 var lastEventTime = null;
 var logLines = [];
+var hiddenKinds = {};
+var buttonLook = {};
+var STORE_BUTTON_BASE = {height: '40px'};
+var MAIN_BUTTON_BASE = {style: 'white', type: 'check-out', width: '200px', height: '40px'};
+var LANGUAGES = ['en', 'da', 'de', 'fr', 'es', 'it', 'nl', 'sv', 'nb', 'fi', 'pl', 'pt-BR', 'ja', 'ko', 'zh-CN', 'ar'];
+var LOG_KINDS = [
+    {key: 'available', label: 'Available', emoji: '\uD83D\uDFE2'},
+    {key: 'request', label: 'Interact request', emoji: '\uD83D\uDCE8'},
+    {key: 'completed', label: 'Interact completed', emoji: '\uD83D\uDCEC'},
+    {key: 'authorized', label: 'Authorized', emoji: '\uD83D\uDD10'},
+    {key: 'success', label: 'Success', emoji: '\u2705'},
+    {key: 'error', label: 'Error', emoji: '\u274C'},
+    {key: 'cancel', label: 'Cancel', emoji: '\uD83D\uDEAB'},
+    {key: 'page', label: 'Page', emoji: '\uD83D\uDCC4'}
+];
 
 var shippingMethods = {
     freeShipping: {
@@ -132,7 +138,7 @@ function setSessionMessage(text, level) {
 
 // shortcut: one pasted session id for every button, call the shop's server here when it exists
 function getSessionId(item) {
-    appendLog('Page / session_requested for "' + item.title + '"');
+    appendLog('Page / session_requested for "' + item.title + '"', {button: item.title});
     var id = document.getElementById('session-id').value.trim();
     if (!id) {
         setSessionMessage('The Session id field is empty. Create a session with the command below and paste its id above, then click again.', 'danger');
@@ -307,29 +313,151 @@ function pad(number, width) {
     return text;
 }
 
-function appendLog(text) {
+function logKind(key) {
+    for (var i = 0; i < LOG_KINDS.length; i++) {
+        if (LOG_KINDS[i].key === key) {
+            return LOG_KINDS[i];
+        }
+    }
+    return LOG_KINDS[LOG_KINDS.length - 1];
+}
+
+function eventKind(event) {
+    switch (event.type) {
+        case 'Available':
+            return 'available';
+        case 'Interact':
+            if (event.message === 'interaction_request') {
+                return 'request';
+            }
+            return event.message === 'interaction_completed' ? 'completed' : 'error';
+        case 'Authorized':
+            return 'authorized';
+        case 'Success':
+            return 'success';
+        case 'Error':
+            return 'error';
+        case 'Cancel':
+            return 'cancel';
+        default:
+            return 'page';
+    }
+}
+
+function buttonLabel(buttonIndex) {
+    return buttonIndex >= 0 ? (buttonIndex + 1) + '. ' + storeItems[buttonIndex].title : 'Basket';
+}
+
+function logElement(tag, className, text) {
+    var element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
+
+function renderLogRow(kind, time, delta, button, summary, dataText) {
+    var info = logKind(kind);
+    var row = document.createElement('div');
+    row.className = 'log-row log-' + info.key;
+    row.setAttribute('data-kind', info.key);
+    row.hidden = !!hiddenKinds[info.key];
+    var head = document.createElement('div');
+    head.className = 'log-head';
+    head.appendChild(logElement('span', 'log-emoji', info.emoji));
+    head.appendChild(logElement('span', 'log-kind', info.label));
+    head.appendChild(logElement('span', 'log-time', time + ' ' + delta));
+    if (button) {
+        head.appendChild(logElement('span', 'log-button', button));
+    }
+    row.appendChild(head);
+    if (summary) {
+        row.appendChild(logElement('div', 'log-summary', summary));
+    }
+    if (dataText) {
+        var details = document.createElement('details');
+        details.appendChild(logElement('summary', '', 'data (' + dataText.length + ' characters)'));
+        details.appendChild(logElement('pre', 'log-data', dataText));
+        row.appendChild(details);
+    }
+    return row;
+}
+
+function prettyJson(value) {
+    var text = safeStringify(value);
+    if (text === undefined) {
+        return '';
+    }
+    try {
+        return JSON.stringify(JSON.parse(text), null, 2);
+    } catch (e) {
+        return text;
+    }
+}
+
+function appendLog(text, meta) {
+    meta = meta || {};
     var now = new Date();
     var delta = lastEventTime === null ? '-' : '+' + (now.getTime() - lastEventTime) + ' ms';
     lastEventTime = now.getTime();
     var time = pad(now.getHours(), 2) + ':' + pad(now.getMinutes(), 2) + ':' + pad(now.getSeconds(), 2) + '.' + pad(now.getMilliseconds(), 3);
     logLines.push(time + ' (' + delta + ') ' + text);
     var log = document.getElementById('event-log');
-    log.textContent = logLines.join('\n');
+    var empty = log.querySelector('.log-empty');
+    if (empty) {
+        log.removeChild(empty);
+    }
+    var summary = meta.summary !== undefined ? meta.summary : text.replace(/^Page \/ /, '');
+    log.appendChild(renderLogRow(meta.kind || 'page', time, delta, meta.button, summary, meta.dataText));
     log.scrollTop = log.scrollHeight;
 }
 
 function logEvent(event) {
     var data = event.data !== undefined ? event.data : event.error;
     var line = event.type + ' / ' + (event.message || '-') + ' [' + event.id + '] ' + (safeStringify(data) || '');
+    var shown = data;
     if (data !== event.error && event.error) {
         line += ' error=' + safeStringify(event.error);
+        shown = {data: data, error: event.error};
     }
-    appendLog(line);
+    appendLog(line, {
+        kind: eventKind(event),
+        button: buttonLabel(buttonIndexOf(event.id)),
+        summary: event.message || event.type,
+        dataText: shown === undefined ? '' : prettyJson(shown)
+    });
 }
 
-function copyLog() {
-    var text = logLines.join('\n');
-    var status = document.getElementById('copy-status');
+function clearLog() {
+    logLines = [];
+    lastEventTime = null;
+    var log = document.getElementById('event-log');
+    log.innerHTML = '<p class="log-empty">No events yet.</p>';
+    document.getElementById('copy-status').textContent = '';
+}
+
+function createLogFilter() {
+    var filter = document.getElementById('log-filter');
+    LOG_KINDS.forEach(function (info) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'btn btn-sm log-chip log-' + info.key;
+        chip.setAttribute('aria-pressed', 'true');
+        chip.textContent = info.emoji + ' ' + info.label;
+        chip.addEventListener('click', function () {
+            hiddenKinds[info.key] = !hiddenKinds[info.key];
+            chip.setAttribute('aria-pressed', hiddenKinds[info.key] ? 'false' : 'true');
+            var rows = document.querySelectorAll('#event-log .log-row');
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i].getAttribute('data-kind') === info.key) {
+                    rows[i].hidden = !!hiddenKinds[info.key];
+                }
+            }
+        });
+        filter.appendChild(chip);
+    });
+}
+
+function copyText(text, status) {
     function fallback() {
         var area = document.createElement('textarea');
         area.value = text;
@@ -337,7 +465,7 @@ function copyLog() {
         area.select();
         var copied = document.execCommand('copy');
         document.body.removeChild(area);
-        status.textContent = copied ? 'Copied.' : 'Copy failed: select the log text by hand.';
+        status.textContent = copied ? 'Copied.' : 'Copy failed: select the text by hand.';
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(function () {
@@ -346,6 +474,10 @@ function copyLog() {
     } else {
         fallback();
     }
+}
+
+function copyLog() {
+    copyText(logLines.join('\n'), document.getElementById('copy-status'));
 }
 
 // The merchant decides: send customer_handle for a customer they already have, or this object to create a new one.
@@ -390,7 +522,7 @@ function handleAuthorized(data, buttonIndex) {
 
     if (buttonIndex >= 0 && buttonIndex < 3) {
         var delay = confirmDelaySeconds();
-        appendLog('Page / confirm in ' + delay + ' s');
+        appendLog('Page / confirm in ' + delay + ' s', {button: buttonLabel(buttonIndex)});
         if (delay > 0) {
             setTimeout(data.confirm, delay * 1000);
         } else {
@@ -490,15 +622,132 @@ function onEvent(event) {
     }
 }
 
-function newBuilder(item) {
+var BUTTON_SETTERS = [
+    {key: 'style', method: 'setButtonStyle', label: 'Style', enumName: 'BUTTON_STYLE'},
+    {key: 'type', method: 'setButtonType', label: 'Type', enumName: 'BUTTON_TYPE'},
+    {key: 'language', method: 'setButtonLanguage', label: 'Language'},
+    {key: 'width', method: 'setButtonWidth', label: 'Width'},
+    {key: 'height', method: 'setButtonHeight', label: 'Height'}
+];
+var SIZE_PATTERN = /^\d+(\.\d+)?(px|%|em|rem)$/;
+
+function effectiveLook(base) {
+    var look = {};
+    BUTTON_SETTERS.forEach(function (setter) {
+        look[setter.key] = buttonLook[setter.key] !== undefined ? buttonLook[setter.key] : base[setter.key];
+    });
+    return look;
+}
+
+function enumConstant(enumName, value) {
+    var values = ReepayApplePay[enumName];
+    for (var name in values) {
+        if (values[name] === value) {
+            return 'ReepayApplePay.' + enumName + '.' + name;
+        }
+    }
+    return JSON.stringify(value);
+}
+
+function buttonCode(base) {
+    var look = effectiveLook(base);
+    var calls = BUTTON_SETTERS.filter(function (setter) {
+        return look[setter.key] !== undefined;
+    }).map(function (setter) {
+        var argument = setter.enumName ? enumConstant(setter.enumName, look[setter.key]) : "'" + look[setter.key] + "'";
+        return '    .' + setter.method + '(' + argument + ')';
+    });
+    return 'builder\n' + calls.concat(["    .createApplePayButton('apple-pay-container');"]).join('\n');
+}
+
+function showButtonCode() {
+    document.getElementById('button-code').textContent = buttonCode(STORE_BUTTON_BASE);
+}
+
+function applyButtonLook() {
+    showButtonCode();
+    if (!applePayButtons.length) {
+        return;
+    }
+    try {
+        for (var i = 0; i < storeItems.length; i++) {
+            applePayButtons[i] = newBuilder(storeItems[i], STORE_BUTTON_BASE).createApplePayButton('apple-pay-button-container-' + i);
+        }
+        createMainButton();
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function createDebugConsole() {
+    var controls = document.getElementById('button-controls');
+    BUTTON_SETTERS.forEach(function (setter) {
+        var group = document.createElement('div');
+        group.className = 'form-group col-6 col-md-2';
+        var label = logElement('label', 'font-weight-bold mb-1', setter.label);
+        label.setAttribute('for', 'button-' + setter.key);
+        var field;
+        if (setter.enumName || setter.key === 'language') {
+            field = document.createElement('select');
+            field.className = 'form-control';
+            var values = setter.enumName ? Object.keys(ReepayApplePay[setter.enumName]).map(function (name) {
+                return ReepayApplePay[setter.enumName][name];
+            }) : LANGUAGES;
+            field.appendChild(new Option('(page default)', ''));
+            values.forEach(function (value) {
+                field.appendChild(new Option(value, value));
+            });
+        } else {
+            field = document.createElement('input');
+            field.type = 'text';
+            field.className = 'form-control';
+            field.placeholder = '(page default) e.g. 200px';
+            field.autocomplete = 'off';
+        }
+        field.id = 'button-' + setter.key;
+        field.addEventListener('change', function () {
+            var value = field.value.trim();
+            if (value && !setter.enumName && setter.key !== 'language' && !SIZE_PATTERN.test(value)) {
+                field.classList.add('is-invalid');
+                return;
+            }
+            field.classList.remove('is-invalid');
+            if (value) {
+                buttonLook[setter.key] = value;
+            } else {
+                delete buttonLook[setter.key];
+            }
+            applyButtonLook();
+        });
+        group.appendChild(label);
+        group.appendChild(field);
+        controls.appendChild(group);
+    });
+    document.getElementById('button-reset').addEventListener('click', function () {
+        buttonLook = {};
+        BUTTON_SETTERS.forEach(function (setter) {
+            var field = document.getElementById('button-' + setter.key);
+            field.value = '';
+            field.classList.remove('is-invalid');
+        });
+        applyButtonLook();
+    });
+    document.getElementById('button-code-copy').addEventListener('click', function () {
+        copyText(document.getElementById('button-code').textContent, document.getElementById('button-code-status'));
+    });
+    showButtonCode();
+}
+
+function newBuilder(item, base) {
     var contactField = ReepayApplePay.CONTACT_FIELD;
-    return new ReepayApplePay.ApplePayBuilder({
+    var builder = new ReepayApplePay.ApplePayBuilder({
         session: function () {
             return getSessionId(item);
         },
         shopName: 'Reepay Sandbox Shop',
         display: {amount: toAmount(item.price), currencyCode: 'DKK', countryCode: 'DK'}
-    })
+    });
+    builder
         .addShippingMethod(shippingMethods.freeShipping)
         .addShippingMethod(shippingMethods.expressShipping)
         .addShippingMethod(shippingMethods.parcelLocker)
@@ -516,8 +765,14 @@ function newBuilder(item) {
         .setSupportsCouponCode(true)
         .listenForPaymentMethodChanges(true)
         .listenForShippingMethodChanges(true)
-        .listenForShippingContactChanges(true)
-        .setButtonHeight('40px');
+        .listenForShippingContactChanges(true);
+    var look = effectiveLook(base);
+    BUTTON_SETTERS.forEach(function (setter) {
+        if (look[setter.key] !== undefined) {
+            builder[setter.method](look[setter.key]);
+        }
+    });
+    return builder;
 }
 
 function basketTotal() {
@@ -527,10 +782,7 @@ function basketTotal() {
 }
 
 function createMainButton() {
-    mainApplePayButton = newBuilder({title: 'Basket', price: basketTotal()})
-        .setButtonStyle(ReepayApplePay.BUTTON_STYLE.WHITE)
-        .setButtonType(ReepayApplePay.BUTTON_TYPE.CHECK_OUT)
-        .setButtonWidth('200px')
+    mainApplePayButton = newBuilder({title: 'Basket', price: basketTotal()}, MAIN_BUTTON_BASE)
         .createApplePayButton('main-apple-pay-checkout');
 }
 
@@ -548,7 +800,7 @@ function initApplePay() {
 function createStoreItems() {
     for (var i = 0; i < storeItems.length; i++) {
         createStoreItem(storeItems[i], i);
-        applePayButtons.push(newBuilder(storeItems[i]).createApplePayButton('apple-pay-button-container-' + i));
+        applePayButtons.push(newBuilder(storeItems[i], STORE_BUTTON_BASE).createApplePayButton('apple-pay-button-container-' + i));
     }
     createMainButton();
 }
@@ -557,6 +809,41 @@ function createStoreItemsWithoutApplePay() {
     for (var i = 0; i < storeItems.length; i++) {
         createStoreItem(storeItems[i], i);
     }
+}
+
+function methodText(method) {
+    return method.label + ' ' + method.amount;
+}
+
+function sdkSettings(index, item) {
+    var price = parseFloat(item.price);
+    var address = {};
+    switch (index) {
+        case 1:
+        case 4:
+            address.addNewLineItems = ['New LineItem! 1.00'];
+            address.setNewTotalAmount = toAmount(price + 1);
+            address.addNewShippingMethod = [methodText(freshShipping(index))];
+            break;
+        case 2:
+        case 5:
+            address.addNewShippingMethod = [methodText(freshShipping(index))];
+            address.setNewTotalAmount = toAmount(price + 0.1);
+            break;
+        case 3:
+            address.addNewShippingMethod = shippingMethodList.map(methodText);
+            break;
+        case 6:
+            address.addNewShippingMethod = [methodText(shippingMethodList[0])];
+            break;
+    }
+    address.addNewError = 'shippingContactInvalid, postalCode (every 2nd answer)';
+    var settings = {builder: {'display.amount': toAmount(item.price)}, addressAnswer: address};
+    if (index === 7) {
+        settings.everyAnswer = {addNewLineItems: ['Sales Tax 0.00', 'Shipping (picked method amount)']};
+    }
+    settings.approval = index < 3 ? 'confirm() after the pause' : 'reject()';
+    return settings;
 }
 
 function createStoreItem(storeItemData, index) {
@@ -572,20 +859,24 @@ function createStoreItem(storeItemData, index) {
 
     var itemTitle = document.createElement('h3');
     itemTitle.innerText = (index + 1) + '. ' + storeItemData.title;
-    var itemDescription = document.createElement('ul');
-    storeItemData.includes.concat([
-        'Coupons: DEMO10 takes 0.10 off, EXPIRED is expired, any other code is invalid.',
-        index < 3 ? 'At approval: charges the session total, after the pause if one is set.' : 'At approval: rejects, so nothing is charged.'
-    ]).forEach(function (line) {
-        var entry = document.createElement('li');
-        entry.textContent = line;
-        itemDescription.appendChild(entry);
-    });
+    var confirms = index < 3;
+    storeItem.classList.add(confirms ? 'confirms' : 'rejects');
+    var itemOutcome = document.createElement('p');
+    itemOutcome.className = 'outcome ' + (confirms ? 'outcome-confirm' : 'outcome-reject');
+    itemOutcome.textContent = confirms ? '\u2714 Confirms: a real charge' : '\u2716 Rejects: nothing is charged';
+    var itemTests = document.createElement('p');
+    itemTests.className = 'test-line';
+    itemTests.textContent = storeItemData.tests;
+    var itemJson = document.createElement('pre');
+    itemJson.className = 'sdk-json';
+    itemJson.textContent = JSON.stringify(sdkSettings(index, storeItemData), null, 1);
     var itemPrice = document.createElement('p');
     itemPrice.innerText = storeItemData.price + ' DKK';
 
     itemContent.appendChild(itemTitle);
-    itemContent.appendChild(itemDescription);
+    itemContent.appendChild(itemOutcome);
+    itemContent.appendChild(itemTests);
+    itemContent.appendChild(itemJson);
     itemContent.appendChild(itemPrice);
     storeItem.appendChild(itemContent);
 
@@ -618,10 +909,13 @@ function createStoreItem(storeItemData, index) {
 }
 
 window.onload = function () {
+    createDebugConsole();
     initApplePay();
 };
 
+createLogFilter();
 document.getElementById('copy-log').addEventListener('click', copyLog);
+document.getElementById('clear-log').addEventListener('click', clearLog);
 document.getElementById('session-id').addEventListener('input', function () {
     var id = this.value.trim();
     if (!id) {
