@@ -78,8 +78,25 @@ curl -s -X POST https://checkout-api.reepay.com/v1/session/charge \
     </div>
     <div class="card">
         <div class="card-body">
-            <h5 class="card-title">Event log <button type="button" id="copy-log" class="btn btn-sm btn-outline-secondary ml-2">Copy log</button> <span id="copy-status" class="small text-body"></span></h5>
-            <pre id="event-log">No events yet.</pre>
+            <h5 class="card-title">Button debug console</h5>
+            <p class="mb-2 small text-body">A choice rebuilds every button at once with <code>createApplePayButton</code> on the same container id. The basket button keeps style <code>white</code>, type <code>check-out</code> and width <code>200px</code> until you change them. Apple Pay buttons render only on https in Safari.</p>
+            <div id="button-controls" class="form-row"></div>
+            <pre id="button-code" class="bg-light p-2"></pre>
+            <button type="button" id="button-code-copy" class="btn btn-sm btn-outline-secondary mt-2">Copy code</button>
+            <button type="button" id="button-reset" class="btn btn-sm btn-outline-secondary mt-2 ml-1">Reset</button>
+            <span id="button-code-status" class="small text-body ml-2"></span>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">Event log</h5>
+            <div class="mb-2">
+                <button type="button" id="copy-log" class="btn btn-sm btn-outline-secondary">Copy log</button>
+                <button type="button" id="clear-log" class="btn btn-sm btn-outline-secondary ml-1">Clear</button>
+                <span id="copy-status" class="small text-body ml-2"></span>
+            </div>
+            <div id="log-filter" class="log-filter" role="group" aria-label="Show event kinds"></div>
+            <div id="event-log" role="log"><p class="log-empty">No events yet.</p></div>
         </div>
     </div>
 </div>
