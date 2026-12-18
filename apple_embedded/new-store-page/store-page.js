@@ -680,6 +680,12 @@ function applyButtonLook() {
 }
 
 function createDebugConsole() {
+    if (typeof ReepayApplePay === 'undefined') {
+        document.getElementById('button-code').textContent = 'The SDK did not load, so there are no buttons to style.';
+        document.getElementById('button-reset').disabled = true;
+        document.getElementById('button-code-copy').disabled = true;
+        return;
+    }
     var controls = document.getElementById('button-controls');
     BUTTON_SETTERS.forEach(function (setter) {
         var group = document.createElement('div');
@@ -909,8 +915,8 @@ function createStoreItem(storeItemData, index) {
 }
 
 window.onload = function () {
-    createDebugConsole();
     initApplePay();
+    createDebugConsole();
 };
 
 createLogFilter();
