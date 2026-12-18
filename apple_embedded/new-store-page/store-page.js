@@ -109,6 +109,8 @@ var MAX_CONFIRM_DELAY_S = 20;
 var COUPON_DISCOUNT = 0.10;
 var FRESH_SHIPPING_ID = 'freshShipping';
 var selectedShipping = {};
+var offeredShipping = {};
+var abortTimers = {};
 var lastCustomer = null;
 
 function freshShipping(buttonIndex) {
@@ -163,8 +165,23 @@ function confirmDelaySeconds() {
     return isNaN(seconds) ? 0 : Math.min(MAX_CONFIRM_DELAY_S, Math.max(0, seconds));
 }
 
+function offeredMethods(buttonIndex) {
+    return offeredShipping[buttonIndex] || config.shippingMethods || [];
+}
+
 function pickedShipping(buttonIndex) {
-    return selectedShipping[buttonIndex] || shippingMethods.freeShipping;
+    return selectedShipping[buttonIndex] || offeredMethods(buttonIndex)[0] || shippingMethods.freeShipping;
+}
+
+function cancelAborts(buttonIndex) {
+    (abortTimers[buttonIndex] || []).forEach(clearTimeout);
+    delete abortTimers[buttonIndex];
+}
+
+function endAttempt(buttonIndex) {
+    delete selectedShipping[buttonIndex];
+    delete offeredShipping[buttonIndex];
+    cancelAborts(buttonIndex);
 }
 
 function orderRows(buttonIndex) {
@@ -214,13 +231,13 @@ function scheduleAbort(buttonIndex) {
     if (seconds === null) {
         return;
     }
-    setTimeout(function () {
+    (abortTimers[buttonIndex] = abortTimers[buttonIndex] || []).push(setTimeout(function () {
         var button = buttonIndex >= 0 ? applePayButtons[buttonIndex] : mainApplePayButton;
         appendLog('Page / abort() after ' + seconds + ' s', {button: buttonLabel(buttonIndex)});
         if (button) {
             button.abort();
         }
-    }, seconds * 1000);
+    }, seconds * 1000));
 }
 
 function abortAllSheets() {
@@ -267,9 +284,10 @@ function findShippingMethod(identifier, buttonIndex) {
     if (identifier === FRESH_SHIPPING_ID) {
         return freshShipping(buttonIndex);
     }
-    for (var key in shippingMethods) {
-        if (shippingMethods[key].identifier === identifier) {
-            return shippingMethods[key];
+    var offered = offeredMethods(buttonIndex);
+    for (var i = 0; i < offered.length; i++) {
+        if (offered[i].identifier === identifier) {
+            return offered[i];
         }
     }
     return shippingMethods.freeShipping;
@@ -654,22 +672,26 @@ function handleInteractionEvents(data, buttonIndex) {
                 resBuilder.addNewShippingMethod(freshShipping(buttonIndex));
                 extraLines.push({ordertext: 'New LineItem!', amount: 100, quantity: 1});
                 selectedShipping[buttonIndex] = freshShipping(buttonIndex);
+                offeredShipping[buttonIndex] = [freshShipping(buttonIndex)];
                 break;
             case 2:
             case 5:
                 resBuilder.addNewShippingMethod(freshShipping(buttonIndex));
                 answerTotal(resBuilder, toAmount(price + 0.1));
                 selectedShipping[buttonIndex] = freshShipping(buttonIndex);
+                offeredShipping[buttonIndex] = [freshShipping(buttonIndex)];
                 break;
             case 3:
                 shippingMethodList.forEach(function (method) {
                     resBuilder.addNewShippingMethod(method);
                 });
                 selectedShipping[buttonIndex] = shippingMethodList[0];
+                offeredShipping[buttonIndex] = shippingMethodList;
                 break;
             case 6:
                 resBuilder.addNewShippingMethod(shippingMethodList[0]);
                 selectedShipping[buttonIndex] = shippingMethodList[0];
+                offeredShipping[buttonIndex] = [shippingMethodList[0]];
                 break;
         }
 
@@ -677,7 +699,7 @@ function handleInteractionEvents(data, buttonIndex) {
             addConfiguredError(resBuilder, config.answers.shippingContactError);
         }
         showError = !showError;
-        showSessionUpdate(item, selectedShipping[buttonIndex] || shippingMethods.freeShipping, 'Address changed. The method that stays selected (the first of the new list if the answer carries one) is priced. Nothing is sent from this page.', extraLines);
+        showSessionUpdate(item, pickedShipping(buttonIndex), 'Address changed. The method that stays selected (the first of the new list if the answer carries one) is priced. Nothing is sent from this page.', extraLines);
     }
 
     if (buttonIndex === 7) {
@@ -704,11 +726,14 @@ function onEvent(event) {
                 if (event.data && event.data.handle) {
                     showAfterPayment(event.data.handle);
                 }
-                delete selectedShipping[buttonIndex];
+                endAttempt(buttonIndex);
                 break;
             case eventType.Cancel:
                 showError = false;
-                delete selectedShipping[buttonIndex];
+                endAttempt(buttonIndex);
+                break;
+            case eventType.Error:
+                cancelAborts(buttonIndex);
                 break;
             default:
                 break;
@@ -751,6 +776,7 @@ function rebuildButtons() {
     showBuildProblems(buildProblems);
     storeItems.forEach(function (item, index) {
         makeButton(item, STORE_BUTTON_BASE, 'apple-pay-button-container-' + index, function (button) {
+            endAttempt(index);
             applePayButtons[index] = button;
         });
     });
@@ -765,6 +791,7 @@ function basketTotal() {
 
 function createMainButton() {
     makeButton({title: 'Basket', price: basketTotal()}, MAIN_BUTTON_BASE, 'main-apple-pay-checkout', function (button) {
+        endAttempt(-1);
         mainApplePayButton = button;
     });
 }

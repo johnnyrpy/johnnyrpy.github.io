@@ -312,6 +312,11 @@ function fillConfig(parsed) {
             }
         });
     });
+    ['rejectErrors', 'extraLineItems'].forEach(function (name) {
+        if (result.answers[name] === null) {
+            result.answers[name] = [];
+        }
+    });
     return result;
 }
 
@@ -730,6 +735,7 @@ function buildErrorControl(option, put) {
         return option.list ? (value && value[0]) : value;
     }
     function change() {
+        var rest = option.list ? (pathGet(config, option.path) || []).slice(1) : [];
         var error = null;
         if (code.value) {
             error = {code: code.value};
@@ -740,7 +746,16 @@ function buildErrorControl(option, put) {
                 error.message = message.value;
             }
         }
-        put(option.list ? (error ? [error] : []) : error);
+        put(option.list ? (error ? [error].concat(rest) : rest) : error);
+        if (option.list && !error && rest.length) {
+            sync();
+        }
+    }
+    function sync() {
+        var error = current() || {};
+        code.value = error.code || '';
+        field.value = error.contactField || '';
+        message.value = error.message || '';
     }
     code.addEventListener('change', change);
     field.addEventListener('change', change);
@@ -748,12 +763,7 @@ function buildErrorControl(option, put) {
     return {
         option: option,
         element: wrap,
-        sync: function () {
-            var error = current() || {};
-            code.value = error.code || '';
-            field.value = error.contactField || '';
-            message.value = error.message || '';
-        }
+        sync: sync
     };
 }
 
