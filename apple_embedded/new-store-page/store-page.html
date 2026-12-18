@@ -186,8 +186,9 @@ curl -s -X POST https://checkout-api.reepay.com/v1/session/charge \
                     <dt>Product</dt><dd id="success-product"></dd>
                     <dt>Charge handle</dt><dd id="success-handle"></dd>
                     <dt>State</dt><dd id="success-state"></dd>
+                    <dt id="success-total-label" hidden>Total</dt><dd id="success-total" hidden></dd>
                 </dl>
-                <p class="small text-muted mb-0">A real shop confirms the charge on its server before showing this page. See the box "After the payment" under "What the shop's server would send" in the debug tools.</p>
+                <p class="small text-body mb-0">A real shop confirms the charge on its server before showing this page. See the box "After the payment" under "What the shop's server would send" in the debug tools.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" id="success-close" class="btn btn-primary" data-dismiss="modal">Close</button>

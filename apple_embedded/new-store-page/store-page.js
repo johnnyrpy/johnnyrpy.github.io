@@ -355,11 +355,21 @@ function showAfterPayment(handle) {
 
 var successTrigger = null;
 
+function sheetTotalText(buttonIndex) {
+    var button = buttonIndex >= 0 ? applePayButtons[buttonIndex] : mainApplePayButton;
+    var total = button && typeof button.getCurrentTotal === 'function' ? button.getCurrentTotal() : null;
+    return total && total.amount ? total.amount + ' DKK' : '';
+}
+
 function showSuccessPopup(data, buttonIndex) {
     var modal = window.jQuery('#success-modal');
     document.getElementById('success-product').textContent = buttonIndex >= 0 && storeItems[buttonIndex] ? storeItems[buttonIndex].title : 'Basket';
     document.getElementById('success-handle').textContent = data.handle;
     document.getElementById('success-state').textContent = data.state;
+    var totalText = sheetTotalText(buttonIndex);
+    document.getElementById('success-total').textContent = totalText;
+    document.getElementById('success-total').hidden = !totalText;
+    document.getElementById('success-total-label').hidden = !totalText;
     if (!modal.hasClass('show')) {
         successTrigger = document.activeElement;
     }
