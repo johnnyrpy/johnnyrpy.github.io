@@ -174,6 +174,29 @@ curl -s -X POST https://checkout-api.reepay.com/v1/session/charge \
     <div id="event-log" role="log"><p class="log-empty">No events yet.</p></div>
 </section>
 
+<div id="success-modal" class="modal" tabindex="-1" role="dialog" aria-labelledby="success-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="success-title" class="modal-title">Payment went through</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <dl class="success-details mb-3">
+                    <dt>Product</dt><dd id="success-product"></dd>
+                    <dt>Charge handle</dt><dd id="success-handle"></dd>
+                    <dt>State</dt><dd id="success-state"></dd>
+                    <dt id="success-total-label" hidden>Total</dt><dd id="success-total" hidden></dd>
+                </dl>
+                <p class="small text-body mb-0">A real shop confirms the charge on its server before showing this page. See the box "After the payment" under "What the shop's server would send" in the debug tools.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="success-close" class="btn btn-primary" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div style="display: flex">
     <div id="storeItemsContainer"></div>
 </div>

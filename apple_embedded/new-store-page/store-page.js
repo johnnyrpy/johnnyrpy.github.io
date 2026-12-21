@@ -353,6 +353,29 @@ function showAfterPayment(handle) {
         '  -d ' + shellQuote(JSON.stringify(customer));
 }
 
+var successTrigger = null;
+
+function sheetTotalText(buttonIndex) {
+    var button = buttonIndex >= 0 ? applePayButtons[buttonIndex] : mainApplePayButton;
+    var total = button && typeof button.getCurrentTotal === 'function' ? button.getCurrentTotal() : null;
+    return total && total.amount ? total.amount + ' DKK' : '';
+}
+
+function showSuccessPopup(data, buttonIndex) {
+    var modal = window.jQuery('#success-modal');
+    document.getElementById('success-product').textContent = buttonIndex >= 0 && storeItems[buttonIndex] ? storeItems[buttonIndex].title : 'Basket';
+    document.getElementById('success-handle').textContent = data.handle;
+    document.getElementById('success-state').textContent = data.state;
+    var totalText = sheetTotalText(buttonIndex);
+    document.getElementById('success-total').textContent = totalText;
+    document.getElementById('success-total').hidden = !totalText;
+    document.getElementById('success-total-label').hidden = !totalText;
+    if (!modal.hasClass('show')) {
+        successTrigger = document.activeElement;
+    }
+    modal.modal('show');
+}
+
 function toAmount(price) {
     return parseFloat(price).toFixed(2);
 }
@@ -579,7 +602,7 @@ function createPanels() {
         setPanel('debug', false);
     });
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && panelOpen('debug') && !window.matchMedia('(min-width: 992px)').matches) {
+        if (event.key === 'Escape' && !document.body.classList.contains('modal-open') && panelOpen('debug') && !window.matchMedia('(min-width: 992px)').matches) {
             setPanel('debug', false);
         }
     });
@@ -725,6 +748,7 @@ function onEvent(event) {
             case eventType.Success:
                 if (event.data && event.data.handle) {
                     showAfterPayment(event.data.handle);
+                    showSuccessPopup(event.data, buttonIndex);
                 }
                 endAttempt(buttonIndex);
                 break;
@@ -926,6 +950,15 @@ window.onload = function () {
     initApplePay();
     createConfigPanel();
 };
+
+window.jQuery('#success-modal').on('shown.bs.modal', function () {
+    document.getElementById('success-close').focus();
+}).on('hidden.bs.modal', function () {
+    if (successTrigger && document.body.contains(successTrigger)) {
+        successTrigger.focus();
+    }
+    successTrigger = null;
+});
 
 createLogFilter();
 createPanels();
